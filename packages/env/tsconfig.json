@@ -1,0 +1,3 @@
+{
+  "extends": "@axion/config/tsconfig.base.json"
+}

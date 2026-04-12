@@ -1,0 +1,24 @@
+{
+  "name": "@axion/auth",
+  "type": "module",
+  "exports": {
+    ".": {
+      "default": "./src/index.ts"
+    },
+    "./*": {
+      "default": "./src/*.ts"
+    }
+  },
+  "scripts": {},
+  "dependencies": {
+    "@axion/db": "workspace:*",
+    "@axion/env": "workspace:*",
+    "better-auth": "catalog:",
+    "dotenv": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@axion/config": "workspace:*",
+    "typescript": "^5"
+  }
+}
