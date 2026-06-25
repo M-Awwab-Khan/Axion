@@ -4,6 +4,11 @@ export const metadata = {
   title: "Canvas | Axion",
 };
 
-export default function CanvasPage() {
-  return <CanvasWorkspace />;
+type Props = {
+  searchParams: Promise<{ id?: string }>;
+};
+
+export default async function CanvasPage({ searchParams }: Props) {
+  const { id } = await searchParams;
+  return <CanvasWorkspace canvasId={id} />;
 }

@@ -22,9 +22,11 @@ const WELCOME: ChatMessage = {
     "Hey! This is your learning canvas. Add text/notes, drop files, or ask me to generate animations and diagrams.",
 };
 
-const CANVAS_ID = DEFAULT_CANVAS;
+type Props = { canvasId?: string };
 
-export default function CanvasWorkspace() {
+export default function CanvasWorkspace({ canvasId }: Props) {
+  const CANVAS_ID = canvasId ?? DEFAULT_CANVAS;
+
   const [editor, setEditor] = useState<Editor | null>(null);
   const [chatOpen, setChatOpen] = useState(true);
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME]);
@@ -45,7 +47,7 @@ export default function CanvasWorkspace() {
       ed.createShape(blockToShape(block));
     }
     ed.zoomToFit();
-  }, []);
+  }, [CANVAS_ID]);
 
   // --- Step 5.2: stream incoming blocks onto the canvas --------------------
   useEffect(() => {
