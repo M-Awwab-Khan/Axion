@@ -5,6 +5,7 @@ import "../index.css";
 // tldraw's CSS MUST load after Tailwind's preflight (via index.css above),
 // otherwise Tailwind resets override tldraw's canvas/layer styles.
 import "tldraw/tldraw.css";
+import "katex/dist/katex.min.css";
 import Providers from "@/components/providers";
 
 const geistSans = Geist({
