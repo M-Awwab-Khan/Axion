@@ -70,7 +70,7 @@ export class QuizBlockShapeUtil extends BaseBoxShapeUtil<any> {
   override getIndicatorPath(shape: QuizBlockShape) {
     const { w, h } = shape.props;
     const p = new Path2D();
-    p.roundRect(-w / 2, -h / 2, w, h, 8);
+    p.roundRect(0, 0, w, h, 8);
     return p;
   }
 }
@@ -78,8 +78,9 @@ export class QuizBlockShapeUtil extends BaseBoxShapeUtil<any> {
 /** Interactive MCQ list; per-question answered state is local only (v1). */
 function QuizView({ shape }: { shape: QuizBlockShape }) {
   const { questions, w, h } = shape.props;
-  // selected[qIndex] = chosen option index, or null if unanswered
   const [selected, setSelected] = useState<Record<number, number | null>>({});
+
+  const stopPropagation = (e: React.PointerEvent) => e.stopPropagation();
 
   return (
     <HTMLContainer
@@ -89,7 +90,7 @@ function QuizView({ shape }: { shape: QuizBlockShape }) {
       <div className="bg-[#7c5cff] px-3 py-1.5 text-xs font-bold text-white">
         Quiz · {questions.length} question{questions.length === 1 ? "" : "s"}
       </div>
-      <div className="flex flex-1 flex-col gap-3 p-3">
+      <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-3">
         {questions.map((q, qi) => {
           const picked = selected[qi];
           const answered = picked !== undefined && picked !== null;
@@ -109,6 +110,7 @@ function QuizView({ shape }: { shape: QuizBlockShape }) {
                 return (
                   <button
                     key={oi}
+                    onPointerDown={stopPropagation}
                     onClick={() => setSelected((s) => ({ ...s, [qi]: oi }))}
                     className={`rounded-lg px-2.5 py-1 text-left text-xs font-semibold ${cls}`}
                   >

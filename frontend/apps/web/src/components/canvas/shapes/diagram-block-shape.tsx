@@ -56,7 +56,7 @@ export class DiagramBlockShapeUtil extends BaseBoxShapeUtil<any> {
   override getIndicatorPath(shape: DiagramBlockShape) {
     const { w, h } = shape.props;
     const p = new Path2D();
-    p.roundRect(-w / 2, -h / 2, w, h, 8);
+    p.roundRect(0, 0, w, h, 8);
     return p;
   }
 }

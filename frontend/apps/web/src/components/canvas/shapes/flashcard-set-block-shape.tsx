@@ -65,7 +65,7 @@ export class FlashcardSetBlockShapeUtil extends BaseBoxShapeUtil<any> {
   override getIndicatorPath(shape: FlashcardSetBlockShape) {
     const { w, h } = shape.props;
     const p = new Path2D();
-    p.roundRect(-w / 2, -h / 2, w, h, 8);
+    p.roundRect(0, 0, w, h, 8);
     return p;
   }
 }
@@ -84,6 +84,8 @@ function FlashcardView({ shape }: { shape: FlashcardSetBlockShape }) {
     setIndex((i) => Math.max(0, Math.min(total - 1, i + delta)));
   };
 
+  const stopPropagation = (e: React.PointerEvent) => e.stopPropagation();
+
   return (
     <HTMLContainer
       className="flex flex-col overflow-hidden rounded-xl border-2 border-[#25211b] bg-white shadow-[0_4px_0_#25211b]"
@@ -97,6 +99,7 @@ function FlashcardView({ shape }: { shape: FlashcardSetBlockShape }) {
       </div>
 
       <button
+        onPointerDown={stopPropagation}
         onClick={() => setFlipped((f) => !f)}
         className="flex flex-1 items-center justify-center p-4 text-center"
       >
@@ -107,6 +110,7 @@ function FlashcardView({ shape }: { shape: FlashcardSetBlockShape }) {
 
       <div className="flex items-center justify-between border-t-2 border-[#25211b]/10 px-2 py-1.5">
         <button
+          onPointerDown={stopPropagation}
           onClick={() => go(-1)}
           disabled={index === 0}
           className="grid size-7 place-items-center rounded-lg text-[#25211b] hover:bg-[#fff7df] disabled:opacity-30"
@@ -118,6 +122,7 @@ function FlashcardView({ shape }: { shape: FlashcardSetBlockShape }) {
           tap card to flip
         </span>
         <button
+          onPointerDown={stopPropagation}
           onClick={() => go(1)}
           disabled={index >= total - 1}
           className="grid size-7 place-items-center rounded-lg text-[#25211b] hover:bg-[#fff7df] disabled:opacity-30"
