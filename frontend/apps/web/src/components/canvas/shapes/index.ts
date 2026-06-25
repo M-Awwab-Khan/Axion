@@ -1,0 +1,39 @@
+import type { ShapeUtil } from "tldraw";
+
+import type { BlockType } from "@/types/blocks";
+
+import { DiagramBlockShapeUtil } from "./diagram-block-shape";
+import { FlashcardSetBlockShapeUtil } from "./flashcard-set-block-shape";
+import { ImageBlockShapeUtil } from "./image-block-shape";
+import { PdfBlockShapeUtil } from "./pdf-block-shape";
+import { QuizBlockShapeUtil } from "./quiz-block-shape";
+import { TextBlockShapeUtil } from "./text-block-shape";
+import { VideoBlockShapeUtil } from "./video-block-shape";
+
+/**
+ * All custom content-block shape utils, registered with the `<Tldraw>` engine.
+ * Order doesn't matter — tldraw dispatches by `static type`.
+ */
+export const customShapeUtils = [
+  TextBlockShapeUtil,
+  ImageBlockShapeUtil,
+  VideoBlockShapeUtil,
+  PdfBlockShapeUtil,
+  DiagramBlockShapeUtil,
+  QuizBlockShapeUtil,
+  FlashcardSetBlockShapeUtil,
+] as const;
+
+/** Maps a logical block type → the tldraw shape-type string we registered. */
+export const BLOCK_TYPE_TO_SHAPE_TYPE: Record<BlockType, string> = {
+  text: "text-block",
+  image: "image-block",
+  video: "video-block",
+  pdf: "pdf-block",
+  diagram: "diagram-block",
+  quiz: "quiz-block",
+  flashcard_set: "flashcard-set-block",
+};
+
+export type AnyBlockShapeUtil = (typeof customShapeUtils)[number];
+export type BlockShapeUtilClass = typeof ShapeUtil;

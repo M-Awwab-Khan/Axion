@@ -1,0 +1,19 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugin": ["superpowers@git+https://github.com/obra/superpowers.git"],
+  "provider": {
+    "ZenMux-Custom": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Local Endpoint",
+      "options": {
+        "baseURL": "https://zenmux.ai/api/v1",
+        "apiKey": "sk-ai-v1-c4b0fb16c000013ad714f28c1ae6b2f6bcf547c5b7822b59e60a98026358d275"
+      },
+      "models": {
+        "z-ai/glm-5.2-free": {
+          "name": "GLM-5.2-Free"
+        }
+      }
+    }
+  }
+}
