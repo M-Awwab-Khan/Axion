@@ -18,26 +18,14 @@ import CanvasCard from "@/components/dashboard/canvas-card";
 import NewCanvasCard from "@/components/dashboard/new-canvas-card";
 import EmptyState from "@/components/dashboard/empty-state";
 import NewCanvasModal from "@/components/dashboard/new-canvas-modal";
+import { CanvasGridSkeleton } from "./_components/canvas-grid-skeleton";
+import { Chip } from "./_components/chip";
+import { greeting, initials } from "@/lib/utils";
 
 type Props = {
   userName: string;
   userEmail: string;
 };
-
-function greeting(name: string) {
-  const hour = new Date().getHours();
-  const time = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
-  const first = name.split(" ")[0] ?? name;
-  return `Good ${time}, ${first}.`;
-}
-
-function initials(name: string) {
-  return name
-    .split(" ")
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .join("");
-}
 
 export default function Dashboard({ userName, userEmail }: Props) {
   const router = useRouter();
@@ -174,34 +162,5 @@ export default function Dashboard({ userName, userEmail }: Props) {
         />
       )}
     </main>
-  );
-}
-
-function Chip({
-  children,
-  color,
-}: {
-  children: React.ReactNode;
-  color: string;
-}) {
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full ${color} px-3 py-1 text-xs font-black text-[#25211b] ring-2 ring-[#25211b]`}
-    >
-      {children}
-    </span>
-  );
-}
-
-function CanvasGridSkeleton() {
-  return (
-    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      {[0, 1, 2].map((i) => (
-        <div
-          key={i}
-          className="h-[17rem] animate-pulse rounded-[2rem] bg-[#25211b]/8 ring-2 ring-[#25211b]/10"
-        />
-      ))}
-    </div>
   );
 }
