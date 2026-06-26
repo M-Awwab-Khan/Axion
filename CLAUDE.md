@@ -64,11 +64,16 @@ make exec-migration              # apply migrations
 Required in `frontend/apps/web/.env` (see `packages/env/src/server.ts` for the full schema):
 
 ```
-DATABASE_URL=         # Neon Postgres connection string
-BETTER_AUTH_SECRET=   # ≥32-char secret
-BETTER_AUTH_URL=      # e.g. http://localhost:3001
-CORS_ORIGIN=          # e.g. http://localhost:3001
+DATABASE_URL=                 # Neon Postgres connection string
+BETTER_AUTH_SECRET=           # ≥32-char secret
+BETTER_AUTH_URL=              # e.g. http://localhost:3001
+CORS_ORIGIN=                  # e.g. http://localhost:3001
+GOOGLE_OAUTH_CLIENT_ID=       # from Google Cloud Console
+GOOGLE_OAUTH_CLIENT_SECRET=   # from Google Cloud Console
 ```
+
+Google OAuth requires an authorised redirect URI in the Google Cloud Console:
+`http://localhost:3001/api/auth/callback/google` (dev) — update to the production domain before deploying.
 
 Drizzle reads env from `apps/web/.env` via `packages/db/drizzle.config.ts`.
 
