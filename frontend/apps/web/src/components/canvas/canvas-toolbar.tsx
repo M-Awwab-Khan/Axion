@@ -30,21 +30,22 @@ import type { QuizQuestion } from "@/types/blocks";
 
 type Props = {
   editor: Editor | null;
+  canvasId: string;
 };
 
 function spawn() {
   return { x: 300 + Math.random() * 60, y: 240 + Math.random() * 60 };
 }
 
-async function addBlock(editor: Editor, input: CreateBlockInput) {
-  const block = await createBlock("canvas-demo", input);
+async function addBlock(editor: Editor, canvasId: string, input: CreateBlockInput) {
+  const block = await createBlock(canvasId, input);
   editor.createShape(blockToShape(block));
   editor.select(blockShapeId(block.id) as never);
 }
 
 const DIVIDER = <div className="mx-auto h-px w-7 bg-[#25211b]/15" />;
 
-export default function CanvasToolbar({ editor }: Props) {
+export default function CanvasToolbar({ editor, canvasId }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [flashcardOpen, setFlashcardOpen] = useState(false);
   const [quizOpen, setQuizOpen] = useState(false);
@@ -53,7 +54,7 @@ export default function CanvasToolbar({ editor }: Props) {
 
   const handleAddText = async () => {
     if (!editor) return;
-    await addBlock(editor, {
+    await addBlock(editor, canvasId, {
       type: "text",
       source: "user",
       content: { type: "text", text: "" },
@@ -78,7 +79,7 @@ export default function CanvasToolbar({ editor }: Props) {
       const p = spawn();
       if (kind === "text") {
         const text = await readFileText(file);
-        await addBlock(editor, {
+        await addBlock(editor, canvasId, {
           type,
           source: "user",
           content: { type: "text", text },
@@ -86,7 +87,7 @@ export default function CanvasToolbar({ editor }: Props) {
           size: { width: 320, height: 160 },
         });
       } else if (kind === "image") {
-        await addBlock(editor, {
+        await addBlock(editor, canvasId, {
           type,
           source: "user",
           content: { type: "image", image_url: fileToObjectUrl(file), alt_text: file.name },
@@ -94,7 +95,7 @@ export default function CanvasToolbar({ editor }: Props) {
           size: { width: 320, height: 240 },
         });
       } else if (kind === "pdf") {
-        await addBlock(editor, {
+        await addBlock(editor, canvasId, {
           type,
           source: "user",
           content: { type: "pdf", file_url: fileToObjectUrl(file), filename: file.name },
@@ -114,7 +115,7 @@ export default function CanvasToolbar({ editor }: Props) {
   const handleCreateFlashcards = async (cards: FlashcardDraft[]) => {
     setFlashcardOpen(false);
     if (!editor) return;
-    await addBlock(editor, {
+    await addBlock(editor, canvasId, {
       type: "flashcard_set",
       source: "user",
       content: { type: "flashcard_set", cards },
@@ -127,7 +128,7 @@ export default function CanvasToolbar({ editor }: Props) {
   const handleCreateQuiz = async (questions: QuizQuestion[]) => {
     setQuizOpen(false);
     if (!editor) return;
-    await addBlock(editor, {
+    await addBlock(editor, canvasId, {
       type: "quiz",
       source: "user",
       content: { type: "quiz", questions },

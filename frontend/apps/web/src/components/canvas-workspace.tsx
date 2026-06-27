@@ -13,7 +13,7 @@ import ProgressStream from "@/components/progress-stream";
 import { useCanvasSocket } from "@/hooks/useCanvasSocket";
 import { useSelectionAttachments } from "@/hooks/useSelectionAttachments";
 import { blockShapeId, blockToShape } from "@/lib/block-to-shape";
-import { DEFAULT_CANVAS, loadBlocks, patchBlock } from "@/lib/canvas-store";
+import { loadBlocks, patchBlock } from "@/lib/canvas-store";
 
 const WELCOME: ChatMessage = {
   id: "welcome",
@@ -22,11 +22,9 @@ const WELCOME: ChatMessage = {
     "Hey! This is your learning canvas. Add text/notes, drop files, or ask me to generate animations and diagrams.",
 };
 
-type Props = { canvasId?: string };
+type Props = { canvasId: string };
 
 export default function CanvasWorkspace({ canvasId }: Props) {
-  const CANVAS_ID = canvasId ?? DEFAULT_CANVAS;
-
   const [editor, setEditor] = useState<Editor | null>(null);
   const [chatOpen, setChatOpen] = useState(true);
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME]);
@@ -35,29 +33,33 @@ export default function CanvasWorkspace({ canvasId }: Props) {
   const loadedRef = useRef(false);
 
   const attachments = useSelectionAttachments(editor);
-  const socket = useCanvasSocket(CANVAS_ID);
+  const socket = useCanvasSocket(canvasId);
 
-  // --- Step 5.1: initial load on mount ------------------------------------
-  const handleEditorReady = useCallback(async (ed: Editor) => {
-    setEditor(ed);
-    if (loadedRef.current) return; // strict-mode guard
-    loadedRef.current = true;
-    const blocks = await loadBlocks(CANVAS_ID);
-    for (const block of blocks) {
-      ed.createShape(blockToShape(block));
-    }
-    ed.zoomToFit();
-  }, [CANVAS_ID]);
+  const handleEditorReady = useCallback(
+    async (ed: Editor) => {
+      setEditor(ed);
+      if (loadedRef.current) return;
+      loadedRef.current = true;
+      try {
+        const blocks = await loadBlocks(canvasId);
+        for (const block of blocks) {
+          ed.createShape(blockToShape(block));
+        }
+        ed.zoomToFit();
+      } catch (err) {
+        console.error("Failed to load blocks:", err);
+      }
+    },
+    [canvasId],
+  );
 
-  // --- Step 5.2: stream incoming blocks onto the canvas --------------------
   useEffect(() => {
     if (!socket.lastBlock || !editor) return;
     editor.createShape(blockToShape(socket.lastBlock));
-    editor.select(blockShapeId(socket.lastBlock.id) as never); // surface it without hijacking the camera
+    editor.select(blockShapeId(socket.lastBlock.id) as never);
     socket.ackBlock();
   }, [socket.lastBlock, socket, editor]);
 
-  // Surface socket errors as a chat message.
   useEffect(() => {
     if (!socket.lastError) return;
     setMessages((prev) => [
@@ -70,7 +72,6 @@ export default function CanvasWorkspace({ canvasId }: Props) {
     ]);
   }, [socket.lastError]);
 
-  // --- Step 5.3: debounced position/size persistence on drag/resize --------
   useEffect(() => {
     if (!editor) return;
     return registerGeometryPersist(editor);
@@ -87,10 +88,8 @@ export default function CanvasWorkspace({ canvasId }: Props) {
     setInput("");
     setSending(true);
 
-    // Drive the (mock) AI pipeline; the streamed block arrives via socket.
     socket.sendPrompt(text);
 
-    // Synthetic assistant ack while the pipeline runs.
     await new Promise((r) => setTimeout(r, 400));
     setMessages((prev) => [
       ...prev,
@@ -102,7 +101,6 @@ export default function CanvasWorkspace({ canvasId }: Props) {
     ]);
   }, [input, sending, socket]);
 
-  // Flip sending off once the pipeline is done.
   useEffect(() => {
     if (sending && socket.status?.stage === "done") {
       setSending(false);
@@ -113,7 +111,7 @@ export default function CanvasWorkspace({ canvasId }: Props) {
     <div className="flex h-svh w-screen overflow-hidden bg-[#fff7df]">
       <div className="relative flex-1">
         <TldrawCanvas onEditorReady={handleEditorReady} />
-        <CanvasToolbar editor={editor} />
+        <CanvasToolbar editor={editor} canvasId={canvasId} />
 
         <button
           onClick={() => setChatOpen((v) => !v)}
@@ -151,11 +149,6 @@ export default function CanvasWorkspace({ canvasId }: Props) {
   );
 }
 
-/**
- * Register a debounced handler that persists shape geometry back to the mock
- * store whenever a content-block shape changes (drag/resize). Returns a cleanup
- * fn. This is the single seam that becomes PATCH /blocks/:id later.
- */
 function registerGeometryPersist(editor: Editor): () => void {
   const SHAPE_TYPES = new Set([
     "text-block",

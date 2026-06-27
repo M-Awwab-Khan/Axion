@@ -12,6 +12,7 @@
     "@axion/env": "workspace:*",
     "@axion/ui": "workspace:*",
     "@tanstack/react-form": "^1.28.0",
+    "@tanstack/react-query": "^5.101.1",
     "babel-plugin-react-compiler": "^1.0.0",
     "better-auth": "catalog:",
     "dotenv": "catalog:",

@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Plus, LogOut, LayoutGrid } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import {
   listCanvases,
@@ -29,33 +30,40 @@ type Props = {
 
 export default function Dashboard({ userName, userEmail }: Props) {
   const router = useRouter();
-  const [canvases, setCanvases] = useState<Canvas[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [modalOpen, setModalOpen] = useState(false);
 
-  useEffect(() => {
-    listCanvases().then((list) => {
-      setCanvases(list);
-      setLoading(false);
-    });
-  }, []);
+  const { data: canvases = [], isLoading } = useQuery<Canvas[]>({
+    queryKey: ["canvases"],
+    queryFn: listCanvases,
+  });
 
-  const handleCreate = async (name: string) => {
+  const createMutation = useMutation({
+    mutationFn: (name: string) => createCanvas(name),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["canvases"] }),
+  });
+
+  const renameMutation = useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) => renameCanvas(id, name),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["canvases"] }),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => deleteCanvas(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["canvases"] }),
+  });
+
+  const handleCreate = (name: string) => {
     setModalOpen(false);
-    const canvas = await createCanvas(name);
-    setCanvases((prev) => [canvas, ...prev]);
+    createMutation.mutate(name);
   };
 
-  const handleRename = async (id: string, name: string) => {
-    await renameCanvas(id, name);
-    setCanvases((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, name } : c)),
-    );
+  const handleRename = (id: string, name: string) => {
+    renameMutation.mutate({ id, name });
   };
 
-  const handleDelete = async (id: string) => {
-    await deleteCanvas(id);
-    setCanvases((prev) => prev.filter((c) => c.id !== id));
+  const handleDelete = (id: string) => {
+    deleteMutation.mutate(id);
   };
 
   const handleSignOut = () => {
@@ -110,7 +118,7 @@ export default function Dashboard({ userName, userEmail }: Props) {
             <h1 className="font-display text-4xl font-black leading-tight tracking-tight text-[#25211b] sm:text-5xl">
               {greeting(userName)}
             </h1>
-            {!loading && (
+            {!isLoading && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Chip color="bg-[#ffe38a]">
                   <LayoutGrid className="size-3" />
@@ -132,7 +140,7 @@ export default function Dashboard({ userName, userEmail }: Props) {
         </motion.div>
 
         {/* Grid or empty state */}
-        {loading ? (
+        {isLoading ? (
           <CanvasGridSkeleton />
         ) : canvases.length === 0 ? (
           <EmptyState onCreateNew={() => setModalOpen(true)} />

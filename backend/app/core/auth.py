@@ -2,18 +2,16 @@ import os
 from dataclasses import dataclass
 from typing import Any
 
-import httpx
+from cryptography.exceptions import InvalidSignature
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError, jwt
+from jose import JWTError
+from jose import jwt as jose_jwt
 
-BETTER_AUTH_URL = os.getenv("BETTER_AUTH_URL", "http://localhost:3001")
-_JWKS_URL = f"{BETTER_AUTH_URL}/api/auth/jwks"
+from .jwks import _get_signing_key
+from .jwt import _verify_eddsa, _verify_es256
 
 _bearer = HTTPBearer(auto_error=True)
-
-# Simple in-process JWKS cache — refreshed on first request and on key-not-found
-_jwks_cache: dict[str, Any] | None = None
 
 
 @dataclass
@@ -23,32 +21,13 @@ class CurrentUser:
     name: str | None = None
 
 
-def _fetch_jwks() -> dict[str, Any]:
-    global _jwks_cache
-    response = httpx.get(_JWKS_URL, timeout=10)
-    response.raise_for_status()
-    _jwks_cache = response.json()
-    return _jwks_cache
-
-
-def _get_jwks() -> dict[str, Any]:
-    return _jwks_cache if _jwks_cache is not None else _fetch_jwks()
-
-
-def _find_key(jwks: dict[str, Any], kid: str | None) -> dict[str, Any] | None:
-    for key in jwks.get("keys", []):
-        if kid is None or key.get("kid") == kid:
-            return key
-    return None
-
-
 def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(_bearer),
 ) -> CurrentUser:
     token = credentials.credentials
 
     try:
-        header = jwt.get_unverified_header(token)
+        header = jose_jwt.get_unverified_header(token)
     except JWTError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -56,32 +35,12 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
 
-    kid = header.get("kid")
-    alg = header.get("alg", "ES256")
-
-    # Try cached JWKS first; on key miss, refresh once and retry
-    for attempt in range(2):
-        jwks = _get_jwks()
-        key = _find_key(jwks, kid)
-        if key:
-            break
-        if attempt == 0:
-            _fetch_jwks()  # refresh cache
-    else:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="No matching signing key",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+    alg = header.get("alg", "EdDSA")
+    jwk = _get_signing_key(header.get("kid"))
 
     try:
-        payload = jwt.decode(
-            token,
-            key,
-            algorithms=[alg],
-            options={"verify_aud": False},
-        )
-    except JWTError as exc:
+        payload = _verify_eddsa(token, jwk) if alg == "EdDSA" else _verify_es256(token, jwk)
+    except (JWTError, ValueError, InvalidSignature) as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired token",
