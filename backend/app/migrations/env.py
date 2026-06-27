@@ -13,6 +13,7 @@ load_dotenv()
 sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
 
 from core.database import Base
+import models  # noqa: F401 — registers Canvas, Block, Item with Base.metadata
 
 # Alembic Config object
 config = context.config
@@ -24,16 +25,19 @@ if config.config_file_name is not None:
 # Set target metadata for Alembic migrations
 target_metadata = Base.metadata
 
-# Build SQLAlchemy connection URL dynamically from environment variables
-DB_USER = os.getenv("POSTGRES_USER", "postgres")
-DB_PASSWORD = os.getenv("POSTGRES_PASSWORD", "postgres")
-DB_HOST = os.getenv("POSTGRES_HOST", "localhost")
-DB_PORT = os.getenv("POSTGRES_PORT", "5432")
-DB_NAME = os.getenv("POSTGRES_DB", "mydatabase")
+# Prefer the direct (non-pooler) connection for migrations to avoid pgbouncer limits
+_url = os.getenv("DATABASE_URL_DIRECT") or os.getenv("DATABASE_URL", "")
+if not _url:
+    raise RuntimeError("DATABASE_URL env var is not set")
 
-SQLALCHEMY_DATABASE_URL = (
-    f"postgresql+psycopg2://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
-)
+SQLALCHEMY_DATABASE_URL = _url.replace("postgresql://", "postgresql+psycopg2://", 1)
+
+def _include_name(name, type_, parent_names):
+    """Only manage tables defined in our ORM models — ignore better-auth tables etc."""
+    if type_ == "table":
+        return name in target_metadata.tables
+    return True
+
 
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode (no DB connection)."""
@@ -42,6 +46,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        include_name=_include_name,
     )
 
     with context.begin_transaction():
@@ -56,7 +61,8 @@ def run_migrations_online() -> None:
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
-            compare_type=True,  # detects column type changes
+            compare_type=True,
+            include_name=_include_name,
         )
 
         with context.begin_transaction():

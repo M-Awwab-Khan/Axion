@@ -5,23 +5,20 @@ from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
-# Load environment variables from the .env file (useful for local development)
 load_dotenv()
 
-# PostgreSQL database configuration
-DB_USER = os.getenv("POSTGRES_USER", "postgres")
-DB_PASSWORD = os.getenv("POSTGRES_PASSWORD", "postgres")
-DB_HOST = os.getenv("POSTGRES_HOST", "localhost")
-DB_PORT = os.getenv("POSTGRES_PORT", "5432")
-DB_NAME = os.getenv("POSTGRES_DB", "mydatabase")
+_raw_url = os.getenv("DATABASE_URL", "")
+if not _raw_url:
+    raise RuntimeError("DATABASE_URL env var is not set")
 
-# SQLAlchemy connection URL for PostgreSQL
-SQLALCHEMY_DATABASE_URL = (
-    f"postgresql+psycopg2://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+# SQLAlchemy requires the psycopg2 dialect prefix
+SQLALCHEMY_DATABASE_URL = _raw_url.replace("postgresql://", "postgresql+psycopg2://", 1)
+
+engine = create_engine(
+    SQLALCHEMY_DATABASE_URL,
+    pool_pre_ping=True,   # re-verify connection before use (critical for Neon serverless)
+    pool_recycle=300,     # recycle connections every 5 minutes
 )
-
-# Create the SQLAlchemy engine
-engine = create_engine(SQLALCHEMY_DATABASE_URL)
 
 # Configure the session factory
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

@@ -1,0 +1,129 @@
+import uuid
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+
+# ── Content variants ──────────────────────────────────────────────────────────
+
+class TextBlockContent(BaseModel):
+    type: Literal["text"]
+    text: str
+
+
+class PdfBlockContent(BaseModel):
+    type: Literal["pdf"]
+    file_url: str
+    filename: str
+
+
+class ImageBlockContent(BaseModel):
+    type: Literal["image"]
+    image_url: str
+    alt_text: str | None = None
+
+
+class VideoBlockContent(BaseModel):
+    type: Literal["video"]
+    video_url: str
+    title: str
+    duration_seconds: int | None = None
+
+
+class DiagramBlockContent(BaseModel):
+    type: Literal["diagram"]
+    format: Literal["mermaid", "svg"]
+    source_code: str
+
+
+class QuizQuestion(BaseModel):
+    question: str
+    options: list[str]
+    correct_index: int
+
+
+class QuizBlockContent(BaseModel):
+    type: Literal["quiz"]
+    questions: list[QuizQuestion]
+
+
+class Flashcard(BaseModel):
+    front: str
+    back: str
+
+
+class FlashcardSetBlockContent(BaseModel):
+    type: Literal["flashcard_set"]
+    cards: list[Flashcard]
+
+
+BlockContent = (
+    TextBlockContent
+    | PdfBlockContent
+    | ImageBlockContent
+    | VideoBlockContent
+    | DiagramBlockContent
+    | QuizBlockContent
+    | FlashcardSetBlockContent
+)
+
+BlockType = Literal["text", "pdf", "image", "video", "diagram", "quiz", "flashcard_set"]
+BlockSource = Literal["user", "ai_generated"]
+
+
+# ── Geometry helpers ──────────────────────────────────────────────────────────
+
+class Position(BaseModel):
+    x: float
+    y: float
+
+
+class Size(BaseModel):
+    width: float
+    height: float
+
+
+# ── Request schemas ───────────────────────────────────────────────────────────
+
+class BlockCreate(BaseModel):
+    type: BlockType
+    source: BlockSource
+    content: BlockContent = Field(..., discriminator="type")
+    position: Position
+    size: Size
+
+
+class BlockPatch(BaseModel):
+    position: Position | None = None
+    size: Size | None = None
+
+
+# ── Response schema ───────────────────────────────────────────────────────────
+
+class BlockRead(BaseModel):
+    id: uuid.UUID
+    canvas_id: uuid.UUID
+    type: str
+    source: str
+    content: dict[str, Any]
+    position: Position
+    size: Size
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = {"from_attributes": True}
+
+    @classmethod
+    def from_orm_block(cls, block: Any) -> "BlockRead":
+        return cls(
+            id=block.id,
+            canvas_id=block.canvas_id,
+            type=block.type,
+            source=block.source,
+            content=block.content,
+            position=Position(x=block.position_x, y=block.position_y),
+            size=Size(width=block.width, height=block.height),
+            created_at=block.created_at,
+            updated_at=block.updated_at,
+        )

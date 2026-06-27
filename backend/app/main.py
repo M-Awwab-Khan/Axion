@@ -1,30 +1,37 @@
+import os
+
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 
 from core.database import Base, engine
 from core.logger import logger
-from routers import item_router
+from routers import canvas_router, item_router
 
-# Initialize FastAPI application with metadata
 app = FastAPI(
-    title="FastAPI Template Starter",
+    title="Axion API",
     version="1.0",
-    description="A project starter for FastAPI",
+    description="Axion learning canvas backend",
     docs_url="/",
 )
 
-# Create database tables
+CORS_ORIGIN = os.getenv("CORS_ORIGIN", "http://localhost:3001")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[CORS_ORIGIN],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 Base.metadata.create_all(bind=engine)
 logger.info("Database tables created.")
 
-# Include API routers
 app.include_router(item_router)
+app.include_router(canvas_router)
 logger.info("API routers registered.")
-
 
 
 @app.get("/", include_in_schema=False)
 def redirect_to_docs():
-    """Redirect to the API documentation."""
-    logger.info("Redirecting to /docs")
     return RedirectResponse(url="/docs")

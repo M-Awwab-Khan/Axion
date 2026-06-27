@@ -12,4 +12,6 @@ export default defineConfig({
   dbCredentials: {
     url: process.env.DATABASE_URL || "",
   },
+  // Only manage better-auth tables — ignore Alembic/SQLAlchemy tables on the same DB
+  tablesFilter: ["user", "session", "account", "verification", "jwks"],
 });

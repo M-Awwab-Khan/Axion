@@ -1,5 +1,5 @@
-DOCKER_COMPOSE := $(shell which docker-compose)
-DOCKER := $(shell which docker)
+DOCKER_COMPOSE := docker compose
+DOCKER := docker
 
 # Start development
 up:

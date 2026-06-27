@@ -9,20 +9,18 @@ export const metadata = {
 };
 
 export default async function DashboardPage() {
-  // const session = await auth.api.getSession({
-  //   headers: await headers(),
-  // });
+  const session = await auth.api.getSession({
+    headers: await headers(),
+  });
 
-  // if (!session?.user) {
-  //   redirect("/login");
-  // }
+  if (!session?.user) {
+    redirect("/login");
+  }
 
   return (
     <Dashboard
-      // userName={session.user.name ?? session.user.email}
-      // userEmail={session.user.email}
-      userName={"Awwab"}
-      userEmail={"mawwakhank2006@gmail.com"}
+      userName={session.user.name ?? session.user.email}
+      userEmail={session.user.email}
     />
   );
 }
