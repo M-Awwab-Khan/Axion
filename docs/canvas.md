@@ -7,7 +7,8 @@ BlockType = "text" | "pdf" | "image" | "video" | "diagram"
           | "quiz" | "flashcard_set" | "embed" | "tldraw_shape"
 ```
 
-`TldrawShapeContent` — wraps any native tldraw shape: `{ tldraw_type, props, rotation, opacity, is_locked }`.
+`TldrawShapeContent` — wraps any native tldraw shape: `{ tldraw_type, props, rotation, opacity, is_locked, asset? }`.  
+`TldrawAsset` — `{ id, type, props }`. Present for `image` / `video` shapes only. `props.src` holds the permanent Cloudinary URL; re-registered with `editor.store.put()` on canvas load so the shape renders correctly.
 
 ## Custom Shape Utils (`components/canvas/shapes/`)
 
@@ -28,7 +29,8 @@ BlockType = "text" | "pdf" | "image" | "video" | "diagram"
 ## `lib/block-to-shape.ts`
 
 - **`blockToShape(block)`** — `CanvasBlock` → `TLShapePartial`. Special-cases `tldraw_shape`: reads `content.tldraw_type` as the tldraw shape type, restores `props`, `rotation`, `opacity`, `isLocked` directly.
-- **`shapeToTldrawContent(shape)`** — `TLShape` → `TldrawShapeContent`. Serialises native shapes for the backend.
+- **`extractBlockAsset(block)`** — returns a store-compatible asset record (`{ id, type, typeName:"asset", props, meta:{} }`) if the block is a `tldraw_shape` with an `asset`. Used by `CanvasWorkspace` to call `editor.store.put()` before `createShape()`.
+- **`shapeToTldrawContent(shape, asset?)`** — `TLShape` → `TldrawShapeContent`. Accepts an optional `TldrawAsset` (for image/video shapes) to include in the serialised content.
 - **`shapePropsToContent(shapeType, props)`** — inverse for custom block shapes only.
 - **`contentToProps(type, content, size)`** — maps backend content → tldraw props. `tldraw_shape` case returns `content.props` verbatim.
 
@@ -36,14 +38,16 @@ BlockType = "text" | "pdf" | "image" | "video" | "diagram"
 
 `registerShapePersist(editor, canvasId)` — attaches handlers, returns cleanup fn.
 
+**Managed native types:** `geo`, `draw`, `arrow`, `text`, `note`, `line`, `highlight`, `frame`, `image`, `video`.
+
 **Change handler:**
 - Custom block shapes: geometry dirty set (debounce 500 ms) + content dirty set (debounce 800 ms), separate flushes.
-- Native tldraw shapes: single dirty set, one flush (position + full props), debounce 800 ms. Fires on any prop, rotation, opacity, or position change.
+- Native tldraw shapes: single dirty set, one flush (position + full props + asset), debounce 800 ms. Fires on any prop, rotation, opacity, or position change.
 
 **Create handler:**
 - Skips shapes that already have `meta.blockId` (shapes loaded from backend).
 - `embed`: creates `embed` block, writes `blockId` to shape meta.
-- Native types: creates `tldraw_shape` block, writes `blockId` to meta, then immediately patches with the latest shape state (in case shape was modified while `createBlock` was in-flight).
+- Native types: for `image` / `video` shapes, calls `uploadAssetIfNeeded()` first — if the asset `src` is a `data:` URL (freshly picked via tldraw's media button), it is uploaded to Cloudinary and the asset in the editor is updated with the permanent URL before the block is created. Then creates a `tldraw_shape` block with `shapeToTldrawContent(shape, getShapeAsset(editor, shape))` so the asset is stored alongside the shape. Writes `blockId` to meta, then immediately patches with the latest shape state (in case shape was modified while `createBlock` was in-flight).
 
 **Delete handler:** calls `deleteBlock(blockId)` immediately; removes shape id from all dirty sets to cancel pending flushes.
 
@@ -51,7 +55,7 @@ BlockType = "text" | "pdf" | "image" | "video" | "diagram"
 
 ## `CanvasWorkspace` (`components/canvas-workspace.tsx`)
 
-- On editor mount: `loadBlocks` → `ed.createShape(blockToShape(block))` for each → `zoomToFit`.
+- On editor mount: `loadBlocks` → for each block: `extractBlockAsset(block)` + `ed.store.put([asset])` if present, then `ed.createShape(blockToShape(block))` → `zoomToFit`. The asset must be registered before `createShape` or tldraw image/video shapes render blank.
 - Registers `registerShapePersist`; cleanup on unmount.
 - Top-left overlay: back button (`/dashboard`), Save button (`saveAll`, shows "Saving…" / "Saved ✓").
 - Bottom-right overlay: chat-toggle button (below tldraw's `HelpMenu` slot which is nulled).
@@ -73,9 +77,10 @@ No `persistenceKey` on `<Tldraw>` — shapes load exclusively from backend.
 
 ## API Layer (`lib/api/`)
 
-- **`client.ts`** — `apiFetch<T>(path, init?)`: fetches JWT from `/api/auth/token`, caches 14 min, adds `Authorization: Bearer` to every request to `NEXT_PUBLIC_BACKEND_URL`. Returns `undefined` for 204 responses.
+- **`client.ts`** — `apiFetch<T>(path, init?)`: fetches JWT from `/api/auth/token`, caches 14 min, adds `Authorization: Bearer` to every request to `NEXT_PUBLIC_BACKEND_URL`. Returns `undefined` for 204 responses. Also exports `apiFetchMultipart<T>(path, body: FormData)` for file uploads (no `Content-Type` header set — browser adds the multipart boundary).
 - **`canvases.ts`** — `listCanvasesApi`, `createCanvasApi`, `renameCanvasApi`, `deleteCanvasApi`.
 - **`blocks.ts`** — `loadBlocksApi`, `createBlockApi`, `patchBlockApi`, `deleteBlockApi`.
+- **`upload.ts`** — `uploadFileApi(file: File): Promise<{ url, public_id, resource_type }>`. Posts to `POST /upload` via `apiFetchMultipart`. Used by `canvas-toolbar.tsx` for image/PDF uploads and by `shape-persist.ts` for tldraw media assets.
 - `canvas-store.ts` / `canvas-list-store.ts` are thin re-export shims pointing to the API layer.
 
 ## Dashboard (`components/dashboard/dashboard.tsx`)

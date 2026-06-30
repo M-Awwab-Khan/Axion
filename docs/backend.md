@@ -17,6 +17,7 @@ All endpoints require `Authorization: Bearer <jwt>`.
 | POST | `/canvases/{id}/blocks` | 201 |
 | PATCH | `/blocks/{id}` | 200 |
 | DELETE | `/blocks/{id}` | 204 |
+| POST | `/upload` | 200 |
 
 ## Data Model
 
@@ -27,6 +28,21 @@ All endpoints require `Authorization: Bearer <jwt>`.
 `BlockRead.from_orm_block()` re-assembles flat columns into `position: {x,y}` / `size: {width,height}`.
 
 **`BlockPatch.content`** is `dict[str, Any] | None` — raw dict, not re-validated against the union on patch, to allow partial updates without re-sending the whole content.
+
+## Storage (`core/storage.py`)
+
+Cloudinary-backed object storage. Configured from three env vars (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`). Module-level singleton via `get_storage()` FastAPI dependency (lazy `lru_cache`).
+
+```python
+result = storage.upload(data: bytes, *, filename: str, folder: str = "axion") -> UploadResult
+storage.delete(public_id: str, *, resource_type: str = "image") -> None
+```
+
+`UploadResult` — `{ url: str, public_id: str, resource_type: str }`. `resource_type="auto"` on upload, so images, PDFs, and videos are all handled. 20 MB per-file limit.
+
+**`POST /upload`** — accepts `multipart/form-data` with a `file` field. Auth-protected. Returns `UploadResponse { url, public_id, resource_type }`. Response schema in `schemas/upload.py`.
+
+**Frontend side** — `lib/api/client.ts` exports `apiFetchMultipart<T>(path, body: FormData)` (no `Content-Type` header so the browser sets the multipart boundary). `lib/api/upload.ts` exports `uploadFileApi(file: File)` which wraps `POST /upload`.
 
 ## Auth (`core/auth.py`, `core/jwks.py`, `core/jwt.py`)
 
@@ -44,4 +60,5 @@ Named logger `axion` (`core/logger.py`). `LOG_LEVEL` env var controls level (def
 `BlockContent` is a discriminated union on `"type"`:  
 `TextBlockContent | PdfBlockContent | ImageBlockContent | VideoBlockContent | DiagramBlockContent | QuizBlockContent | FlashcardSetBlockContent | EmbedBlockContent | TldrawShapeContent`
 
-`TldrawShapeContent` — `{ type: "tldraw_shape", tldraw_type: str, props: dict, rotation: float, opacity: float, is_locked: bool }`.
+`TldrawShapeContent` — `{ type: "tldraw_shape", tldraw_type: str, props: dict, rotation: float, opacity: float, is_locked: bool, asset: TldrawAsset | None }`.  
+`TldrawAsset` — `{ id: str, type: str, props: dict }`. Present only for tldraw `image` / `video` shapes; carries the Cloudinary URL in `props.src` so the asset can be re-registered on restore.

@@ -33,11 +33,14 @@ NEXT_PUBLIC_TLDRAW_LICENSE_KEY=
 
 **`backend/.env`**
 ```
-DATABASE_URL=         # Docker Postgres (separate from Neon)
-BETTER_AUTH_URL=      # http://host.docker.internal:3001
-BETTER_AUTH_SECRET=   # must match frontend
-CORS_ORIGIN=          # http://localhost:3001
-LOG_LEVEL=            # DEBUG | INFO (default INFO)
+DATABASE_URL=               # Docker Postgres (separate from Neon)
+BETTER_AUTH_URL=            # http://host.docker.internal:3001
+BETTER_AUTH_SECRET=         # must match frontend
+CORS_ORIGIN=                # http://localhost:3001
+LOG_LEVEL=                  # DEBUG | INFO (default INFO)
+CLOUDINARY_CLOUD_NAME=      # Cloudinary dashboard
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
 ```
 
 ## Critical non-obvious rules
@@ -56,11 +59,11 @@ LOG_LEVEL=            # DEBUG | INFO (default INFO)
 
 **No `persistenceKey` on tldraw** — all shapes (custom blocks + native tldraw) are saved to the backend. Removing the key prevents cross-canvas contamination and ensures new canvases start blank.
 
-**Native tldraw shape persistence** — `geo`, `draw`, `arrow`, `text`, `note`, `line`, `highlight`, `frame` are saved to the DB as `type: "tldraw_shape"` blocks. The `content` JSONB carries `{ tldraw_type, props, rotation, opacity, is_locked }`. `shapeToTldrawContent()` in `lib/block-to-shape.ts` serialises them; `blockToShape()` restores them.
+**Native tldraw shape persistence** — `geo`, `draw`, `arrow`, `text`, `note`, `line`, `highlight`, `frame`, `image`, `video` are saved to the DB as `type: "tldraw_shape"` blocks. Content JSONB: `{ tldraw_type, props, rotation, opacity, is_locked, asset? }`. `shapeToTldrawContent(shape, asset?)` serialises them; `blockToShape()` restores them. For `image`/`video` shapes the `asset` field carries `{ id, type, props }` with `props.src` being a permanent Cloudinary URL — on restore, `extractBlockAsset()` + `editor.store.put()` must be called **before** `createShape()` or the image renders blank. `uploadAssetIfNeeded()` in `shape-persist.ts` converts `data:` URLs to Cloudinary URLs at creation time.
 
 **JWT token flow** — `lib/api/client.ts` calls `/api/auth/token` (better-auth jwt plugin), caches for 14 min, attaches as `Authorization: Bearer` on all FastAPI requests.
 
 ## Docs
 
-- [`docs/backend.md`](docs/backend.md) — REST API table, data model, auth deep-dive
-- [`docs/canvas.md`](docs/canvas.md) — block types, shape persist logic, tldraw component overrides
+- [`docs/backend.md`](docs/backend.md) — REST API table, data model, Cloudinary storage, auth deep-dive
+- [`docs/canvas.md`](docs/canvas.md) — block types, shape persist logic, asset handling, tldraw component overrides
