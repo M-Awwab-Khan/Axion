@@ -6,7 +6,7 @@ from fastapi.responses import RedirectResponse
 
 from core.database import Base, engine
 from core.logger import logger
-from routers import canvas_router, item_router
+from routers import canvas_router, item_router, upload_router
 
 app = FastAPI(
     title="Axion API",
@@ -29,6 +29,7 @@ logger.info("Database tables created.")
 
 app.include_router(item_router)
 app.include_router(canvas_router)
+app.include_router(upload_router)
 logger.info("API routers registered.")
 
 

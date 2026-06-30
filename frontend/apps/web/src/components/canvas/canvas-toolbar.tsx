@@ -17,9 +17,9 @@ import { createBlock, type CreateBlockInput } from "@/lib/canvas-store";
 import {
   classifyDroppedFile,
   droppedKindToBlockType,
-  fileToObjectUrl,
   readFileText,
 } from "@/lib/file-utils";
+import { uploadFileApi } from "@/lib/api/upload";
 import { blockShapeId, blockToShape } from "@/lib/block-to-shape";
 import { toast } from "sonner";
 import FlashcardModal, { type FlashcardDraft } from "./modals/flashcard-modal";
@@ -85,21 +85,37 @@ export default function CanvasToolbar({ editor, canvasId }: Props) {
           size: { width: 320, height: 160 },
         });
       } else if (kind === "image") {
-        await addBlock(editor, canvasId, {
-          type,
-          source: "user",
-          content: { type: "image", image_url: fileToObjectUrl(file), alt_text: file.name },
-          position: p,
-          size: { width: 320, height: 240 },
-        });
+        const toastId = toast.loading(`Uploading ${file.name}…`);
+        try {
+          const { url } = await uploadFileApi(file);
+          await addBlock(editor, canvasId, {
+            type,
+            source: "user",
+            content: { type: "image", image_url: url, alt_text: file.name },
+            position: p,
+            size: { width: 320, height: 240 },
+          });
+          toast.success(`Added ${file.name}`, { id: toastId });
+        } catch {
+          toast.error(`Failed to upload ${file.name}`, { id: toastId });
+        }
+        continue;
       } else if (kind === "pdf") {
-        await addBlock(editor, canvasId, {
-          type,
-          source: "user",
-          content: { type: "pdf", file_url: fileToObjectUrl(file), filename: file.name },
-          position: p,
-          size: { width: 420, height: 540 },
-        });
+        const toastId = toast.loading(`Uploading ${file.name}…`);
+        try {
+          const { url } = await uploadFileApi(file);
+          await addBlock(editor, canvasId, {
+            type,
+            source: "user",
+            content: { type: "pdf", file_url: url, filename: file.name },
+            position: p,
+            size: { width: 420, height: 540 },
+          });
+          toast.success(`Added ${file.name}`, { id: toastId });
+        } catch {
+          toast.error(`Failed to upload ${file.name}`, { id: toastId });
+        }
+        continue;
       }
       toast.success(`Added ${file.name}`);
     }

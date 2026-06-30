@@ -118,6 +118,20 @@ wheels = [
 ]
 
 [[package]]
+name = "cloudinary"
+version = "1.44.4"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "certifi" },
+    { name = "six" },
+    { name = "urllib3" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/b5/a6/e6fcf3b99d07525a720f1cf5539d7556b88e4808cf283fef4a2d64d58b3c/cloudinary-1.44.4.tar.gz", hash = "sha256:252c68b1f2f1a05ca703c56157601558ddde36c24cdf2fad009f0814463f74f2", size = 190551, upload-time = "2026-06-29T23:22:24.038Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b6/bd/037f2af7d457e2a3b3ac0bc8f7357a315a2dcea2470ebfa4552a43889ae4/cloudinary-1.44.4-py3-none-any.whl", hash = "sha256:f1ac6c44ab19dd5e19500fed5cbf91b861d78b3b97ae0ef5588423e44e1c1bad", size = 148181, upload-time = "2026-06-29T23:22:22.815Z" },
+]
+
+[[package]]
 name = "colorama"
 version = "0.4.6"
 source = { registry = "https://pypi.org/simple" }
@@ -216,6 +230,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "alembic" },
+    { name = "cloudinary" },
     { name = "fastapi", extra = ["standard"] },
     { name = "httpx" },
     { name = "psycopg2-binary" },
@@ -235,6 +250,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = ">=1.13.3,<1.14.0" },
+    { name = "cloudinary", specifier = ">=1.36.0" },
     { name = "fastapi", extras = ["standard"], specifier = ">=0.114.0,<0.115" },
     { name = "httpx", specifier = ">=0.27.0" },
     { name = "psycopg2-binary", specifier = ">=2.9.9,<3.0.0" },
