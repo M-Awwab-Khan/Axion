@@ -33,6 +33,8 @@ export const BLOCK_TYPE_TO_SHAPE_TYPE: Record<BlockType, string> = {
   diagram: "diagram-block",
   quiz: "quiz-block",
   flashcard_set: "flashcard-set-block",
+  // tldraw built-in — no custom ShapeUtil needed
+  embed: "embed",
 };
 
 export type AnyBlockShapeUtil = (typeof customShapeUtils)[number];

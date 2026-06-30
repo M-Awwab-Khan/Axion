@@ -16,7 +16,8 @@ export type BlockType =
   | "video"
   | "diagram"
   | "quiz"
-  | "flashcard_set";
+  | "flashcard_set"
+  | "embed";
 
 export type BlockSource = "user" | "ai_generated";
 
@@ -84,6 +85,11 @@ export interface FlashcardSetBlockContent extends BaseBlockContent {
   cards: Flashcard[];
 }
 
+export interface EmbedBlockContent extends BaseBlockContent {
+  type: "embed";
+  url: string;
+}
+
 export type BlockContent =
   | TextBlockContent
   | PdfBlockContent
@@ -91,7 +97,8 @@ export type BlockContent =
   | VideoBlockContent
   | DiagramBlockContent
   | QuizBlockContent
-  | FlashcardSetBlockContent;
+  | FlashcardSetBlockContent
+  | EmbedBlockContent;
 
 /** A content block plus its geometry + envelope, as served by the backend. */
 export interface CanvasBlock {

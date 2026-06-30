@@ -58,6 +58,11 @@ class FlashcardSetBlockContent(BaseModel):
     cards: list[Flashcard]
 
 
+class EmbedBlockContent(BaseModel):
+    type: Literal["embed"]
+    url: str
+
+
 BlockContent = (
     TextBlockContent
     | PdfBlockContent
@@ -66,9 +71,10 @@ BlockContent = (
     | DiagramBlockContent
     | QuizBlockContent
     | FlashcardSetBlockContent
+    | EmbedBlockContent
 )
 
-BlockType = Literal["text", "pdf", "image", "video", "diagram", "quiz", "flashcard_set"]
+BlockType = Literal["text", "pdf", "image", "video", "diagram", "quiz", "flashcard_set", "embed"]
 BlockSource = Literal["user", "ai_generated"]
 
 
@@ -97,6 +103,8 @@ class BlockCreate(BaseModel):
 class BlockPatch(BaseModel):
     position: Position | None = None
     size: Size | None = None
+    # Raw dict so the caller can patch any content type without re-validating the union.
+    content: dict[str, Any] | None = None
 
 
 # ── Response schema ───────────────────────────────────────────────────────────

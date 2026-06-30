@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { PanelRightClose, PanelRightOpen } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, PanelRightClose, PanelRightOpen, Save } from "lucide-react";
 import type { Editor } from "tldraw";
 
 import CanvasToolbar from "@/components/canvas/canvas-toolbar";
@@ -13,7 +14,8 @@ import ProgressStream from "@/components/progress-stream";
 import { useCanvasSocket } from "@/hooks/useCanvasSocket";
 import { useSelectionAttachments } from "@/hooks/useSelectionAttachments";
 import { blockShapeId, blockToShape } from "@/lib/block-to-shape";
-import { loadBlocks, patchBlock } from "@/lib/canvas-store";
+import { loadBlocks } from "@/lib/canvas-store";
+import { registerShapePersist, saveAll } from "@/lib/shape-persist";
 
 const WELCOME: ChatMessage = {
   id: "welcome",
@@ -30,6 +32,7 @@ export default function CanvasWorkspace({ canvasId }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
   const loadedRef = useRef(false);
 
   const attachments = useSelectionAttachments(editor);
@@ -74,8 +77,21 @@ export default function CanvasWorkspace({ canvasId }: Props) {
 
   useEffect(() => {
     if (!editor) return;
-    return registerGeometryPersist(editor);
-  }, [editor]);
+    return registerShapePersist(editor, canvasId);
+  }, [editor, canvasId]);
+
+  const handleSave = useCallback(async () => {
+    if (!editor || saveStatus === "saving") return;
+    setSaveStatus("saving");
+    try {
+      await saveAll(editor);
+      setSaveStatus("saved");
+      setTimeout(() => setSaveStatus("idle"), 2000);
+    } catch (err) {
+      console.error("Save failed:", err);
+      setSaveStatus("idle");
+    }
+  }, [editor, saveStatus]);
 
   const sendMessage = useCallback(async () => {
     const text = input.trim();
@@ -113,6 +129,27 @@ export default function CanvasWorkspace({ canvasId }: Props) {
         <TldrawCanvas onEditorReady={handleEditorReady} />
         <CanvasToolbar editor={editor} canvasId={canvasId} />
 
+        {/* Top-left: back + save */}
+        <div className="absolute left-4 top-4 z-50 flex items-center gap-2">
+          <Link
+            href="/dashboard"
+            className="grid size-10 place-items-center rounded-full bg-white/90 text-[#25211b] shadow-[0_4px_0_#25211b] ring-2 ring-[#25211b] transition hover:-translate-y-0.5"
+            aria-label="Back to dashboard"
+          >
+            <ArrowLeft className="size-5" />
+          </Link>
+
+          <button
+            onClick={handleSave}
+            disabled={saveStatus === "saving"}
+            className="flex h-10 items-center gap-1.5 rounded-full bg-white/90 px-4 text-sm font-semibold text-[#25211b] shadow-[0_4px_0_#25211b] ring-2 ring-[#25211b] transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <Save className="size-4" />
+            {saveStatus === "saving" ? "Saving…" : saveStatus === "saved" ? "Saved ✓" : "Save"}
+          </button>
+        </div>
+
+        {/* Top-right: chat toggle */}
         <button
           onClick={() => setChatOpen((v) => !v)}
           className="absolute right-4 top-4 z-50 grid size-10 place-items-center rounded-full bg-white/90 text-[#25211b] shadow-[0_4px_0_#25211b] ring-2 ring-[#25211b] transition hover:-translate-y-0.5"
@@ -147,50 +184,4 @@ export default function CanvasWorkspace({ canvasId }: Props) {
       </AnimatePresence>
     </div>
   );
-}
-
-function registerGeometryPersist(editor: Editor): () => void {
-  const SHAPE_TYPES = new Set([
-    "text-block",
-    "image-block",
-    "video-block",
-    "pdf-block",
-    "diagram-block",
-    "quiz-block",
-    "flashcard-set-block",
-  ]);
-  const PERSIST_DEBOUNCE_MS = 500;
-
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  const dirty = new Set<string>();
-
-  const flush = () => {
-    for (const id of dirty) {
-      const shape = editor.getShape(id as never);
-      if (!shape || !SHAPE_TYPES.has(shape.type)) continue;
-      const blockId = (shape.meta as { blockId?: string }).blockId;
-      if (!blockId) continue;
-      const props = shape.props as { w?: number; h?: number };
-      void patchBlock(blockId, {
-        position: { x: shape.x, y: shape.y },
-        size: { width: props.w ?? 0, height: props.h ?? 0 },
-      });
-    }
-    dirty.clear();
-  };
-
-  const dispose = editor.sideEffects.registerAfterChangeHandler(
-    "shape",
-    (_prev, next) => {
-      if (!SHAPE_TYPES.has(next.type)) return;
-      dirty.add(next.id);
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(flush, PERSIST_DEBOUNCE_MS);
-    },
-  );
-
-  return () => {
-    if (timer) clearTimeout(timer);
-    dispose();
-  };
 }

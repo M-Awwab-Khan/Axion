@@ -39,7 +39,7 @@ class BlockService(BaseService):
             .order_by(Block.created_at.asc())
             .all()
         )
-        logger.info(f"Listed {len(blocks)} block(s) for canvas {canvas_id}")
+        logger.info("Listed %d block(s) for canvas %s", len(blocks), canvas_id)
         return blocks
 
     def create_block(self, canvas_id: uuid.UUID, data: BlockCreate, user_id: str) -> Block:
@@ -58,7 +58,7 @@ class BlockService(BaseService):
         self.db.add(block)
         self.db.commit()
         self.db.refresh(block)
-        logger.info(f"Created block {block.id} on canvas {canvas_id}")
+        logger.info("Created %s block %s on canvas %s", data.type, block.id, canvas_id)
         return block
 
     def patch_block(self, block_id: uuid.UUID, data: BlockPatch, user_id: str) -> Block:
@@ -69,13 +69,15 @@ class BlockService(BaseService):
         if data.size is not None:
             block.width = data.size.width
             block.height = data.size.height
+        if data.content is not None:
+            block.content = data.content
         self.db.commit()
         self.db.refresh(block)
-        logger.info(f"Patched block {block_id}")
+        logger.debug("Patched block %s", block_id)
         return block
 
     def delete_block(self, block_id: uuid.UUID, user_id: str) -> None:
         block = self._get_owned_block(block_id, user_id)
         self.db.delete(block)
         self.db.commit()
-        logger.info(f"Deleted block {block_id}")
+        logger.info("Deleted block %s", block_id)
