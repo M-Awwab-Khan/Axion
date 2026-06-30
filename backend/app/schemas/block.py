@@ -63,6 +63,12 @@ class EmbedBlockContent(BaseModel):
     url: str
 
 
+class TldrawAsset(BaseModel):
+    id: str
+    type: str
+    props: dict[str, Any]
+
+
 class TldrawShapeContent(BaseModel):
     type: Literal["tldraw_shape"]
     tldraw_type: str
@@ -70,6 +76,7 @@ class TldrawShapeContent(BaseModel):
     rotation: float = 0.0
     opacity: float = 1.0
     is_locked: bool = False
+    asset: TldrawAsset | None = None
 
 
 BlockContent = (

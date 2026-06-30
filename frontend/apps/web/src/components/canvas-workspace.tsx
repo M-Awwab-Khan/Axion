@@ -13,7 +13,7 @@ import ChatPanel from "@/components/chat/chat-panel";
 import ProgressStream from "@/components/progress-stream";
 import { useCanvasSocket } from "@/hooks/useCanvasSocket";
 import { useSelectionAttachments } from "@/hooks/useSelectionAttachments";
-import { blockShapeId, blockToShape } from "@/lib/block-to-shape";
+import { blockShapeId, blockToShape, extractBlockAsset } from "@/lib/block-to-shape";
 import { loadBlocks } from "@/lib/canvas-store";
 import { registerShapePersist, saveAll } from "@/lib/shape-persist";
 
@@ -46,6 +46,10 @@ export default function CanvasWorkspace({ canvasId }: Props) {
       try {
         const blocks = await loadBlocks(canvasId);
         for (const block of blocks) {
+          // Re-register the tldraw asset before creating the shape, otherwise
+          // image / video shapes render blank (assetId points to nothing).
+          const asset = extractBlockAsset(block);
+          if (asset) ed.store.put([asset as never]);
           ed.createShape(blockToShape(block));
         }
         ed.zoomToFit();
@@ -58,6 +62,8 @@ export default function CanvasWorkspace({ canvasId }: Props) {
 
   useEffect(() => {
     if (!socket.lastBlock || !editor) return;
+    const asset = extractBlockAsset(socket.lastBlock);
+    if (asset) editor.store.put([asset as never]);
     editor.createShape(blockToShape(socket.lastBlock));
     editor.select(blockShapeId(socket.lastBlock.id) as never);
     socket.ackBlock();

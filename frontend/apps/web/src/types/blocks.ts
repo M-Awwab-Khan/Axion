@@ -91,6 +91,13 @@ export interface EmbedBlockContent extends BaseBlockContent {
   url: string;
 }
 
+/** Minimal tldraw asset data needed to restore an image / video shape. */
+export interface TldrawAsset {
+  id: string;
+  type: string;
+  props: Record<string, unknown>;
+}
+
 /** Wraps any tldraw-native shape (geo, draw, arrow, text, note, etc.). */
 export interface TldrawShapeContent extends BaseBlockContent {
   type: "tldraw_shape";
@@ -99,6 +106,8 @@ export interface TldrawShapeContent extends BaseBlockContent {
   rotation: number;
   opacity: number;
   is_locked: boolean;
+  /** Present for image / video shapes — carries the asset so it can be re-registered on restore. */
+  asset?: TldrawAsset;
 }
 
 export type BlockContent =
