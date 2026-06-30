@@ -63,6 +63,15 @@ class EmbedBlockContent(BaseModel):
     url: str
 
 
+class TldrawShapeContent(BaseModel):
+    type: Literal["tldraw_shape"]
+    tldraw_type: str
+    props: dict[str, Any]
+    rotation: float = 0.0
+    opacity: float = 1.0
+    is_locked: bool = False
+
+
 BlockContent = (
     TextBlockContent
     | PdfBlockContent
@@ -72,9 +81,10 @@ BlockContent = (
     | QuizBlockContent
     | FlashcardSetBlockContent
     | EmbedBlockContent
+    | TldrawShapeContent
 )
 
-BlockType = Literal["text", "pdf", "image", "video", "diagram", "quiz", "flashcard_set", "embed"]
+BlockType = Literal["text", "pdf", "image", "video", "diagram", "quiz", "flashcard_set", "embed", "tldraw_shape"]
 BlockSource = Literal["user", "ai_generated"]
 
 

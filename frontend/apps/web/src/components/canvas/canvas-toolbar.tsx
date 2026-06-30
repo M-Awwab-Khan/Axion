@@ -3,8 +3,6 @@
 import { useRef, useState } from "react";
 import {
   FileUp,
-  MousePointer2,
-  Hand,
   Plus,
   Trash2,
   ZoomIn,
@@ -145,27 +143,6 @@ export default function CanvasToolbar({ editor, canvasId }: Props) {
     <>
       <div className="pointer-events-none absolute left-4 top-1/2 z-30 -translate-y-1/2 flex flex-col items-center gap-2">
         <div className="pointer-events-auto flex flex-col items-center gap-2 rounded-2xl border-2 border-[#25211b] bg-[#fff7df]/95 p-1.5 shadow-[0_4px_0_#25211b]">
-          <button
-            className={btn}
-            disabled={disabled}
-            onClick={() => editor?.setCurrentTool("select")}
-            title="Select"
-            aria-label="Select tool"
-          >
-            <MousePointer2 className="size-5" />
-          </button>
-          <button
-            className={btn}
-            disabled={disabled}
-            onClick={() => editor?.setCurrentTool("hand")}
-            title="Pan"
-            aria-label="Pan tool"
-          >
-            <Hand className="size-5" />
-          </button>
-
-          {DIVIDER}
-
           <button
             className={btn}
             disabled={disabled}

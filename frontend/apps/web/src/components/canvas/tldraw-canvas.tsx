@@ -26,13 +26,14 @@ export default function TldrawCanvas({ onEditorReady }: Props) {
   // components override must be memoized (tldraw requirement).
   const components = useMemo<TLComponents>(
     () => ({
-      // Hide the default drawing toolbar, style panel, page menu, minimap —
-      // our custom toolbar overlay handles creation + editing instead.
-      Toolbar: null,
-      StylePanel: null,
+      // Hide tldraw's top-left chrome (MainMenu + PageMenu) so it doesn't
+      // overlap our back/save overlay buttons.
+      MenuPanel: null,
+      MainMenu: null,
       PageMenu: null,
       Minimap: null,
-      // Keep the main menu + context menu for zoom/undo/etc.
+      // StylePanel (top-right) and the native Toolbar (bottom) are kept so
+      // users have full access to drawing tools and stroke/fill styling.
     }),
     [],
   );
@@ -41,9 +42,9 @@ export default function TldrawCanvas({ onEditorReady }: Props) {
     <Tldraw
       shapeUtils={[...customShapeUtils]}
       components={components}
-      // persistenceKey caches only the viewport locally; block data goes via
-      // the mock data layer, not tldraw's built-in local persistence.
-      persistenceKey="axion-canvas-viewport"
+      // No persistenceKey — all shapes (custom blocks + native tldraw) are
+      // persisted to the backend. Removing this key ensures each canvas loads
+      // only its own data and new canvases start blank.
       onMount={(editor) => {
         onEditorReady(editor);
       }}

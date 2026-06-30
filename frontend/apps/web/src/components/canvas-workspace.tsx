@@ -149,10 +149,10 @@ export default function CanvasWorkspace({ canvasId }: Props) {
           </button>
         </div>
 
-        {/* Top-right: chat toggle */}
+        {/* Right side: chat toggle — sits below tldraw's StylePanel (~44 px) */}
         <button
           onClick={() => setChatOpen((v) => !v)}
-          className="absolute right-4 top-4 z-50 grid size-10 place-items-center rounded-full bg-white/90 text-[#25211b] shadow-[0_4px_0_#25211b] ring-2 ring-[#25211b] transition hover:-translate-y-0.5"
+          className="absolute right-4 top-14 z-50 grid size-10 place-items-center rounded-full bg-white/90 text-[#25211b] shadow-[0_4px_0_#25211b] ring-2 ring-[#25211b] transition hover:-translate-y-0.5"
           aria-label={chatOpen ? "Close chat" : "Open chat"}
         >
           {chatOpen ? (

@@ -17,7 +17,8 @@ export type BlockType =
   | "diagram"
   | "quiz"
   | "flashcard_set"
-  | "embed";
+  | "embed"
+  | "tldraw_shape";
 
 export type BlockSource = "user" | "ai_generated";
 
@@ -90,6 +91,16 @@ export interface EmbedBlockContent extends BaseBlockContent {
   url: string;
 }
 
+/** Wraps any tldraw-native shape (geo, draw, arrow, text, note, etc.). */
+export interface TldrawShapeContent extends BaseBlockContent {
+  type: "tldraw_shape";
+  tldraw_type: string;
+  props: Record<string, unknown>;
+  rotation: number;
+  opacity: number;
+  is_locked: boolean;
+}
+
 export type BlockContent =
   | TextBlockContent
   | PdfBlockContent
@@ -98,7 +109,8 @@ export type BlockContent =
   | DiagramBlockContent
   | QuizBlockContent
   | FlashcardSetBlockContent
-  | EmbedBlockContent;
+  | EmbedBlockContent
+  | TldrawShapeContent;
 
 /** A content block plus its geometry + envelope, as served by the backend. */
 export interface CanvasBlock {
