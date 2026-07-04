@@ -1,0 +1,151 @@
+/**
+ * Wire types for the diagram agent (`POST /canvases/{id}/agent/prompt`).
+ * Mirrors `backend/app/schemas/agent.py` field-for-field — snake_case
+ * preserved on purpose, no camelCase transform layer.
+ */
+
+export type AgentShapeType = "geo" | "arrow" | "text" | "note";
+
+export type AgentGeoKind =
+  | "rectangle"
+  | "ellipse"
+  | "diamond"
+  | "triangle"
+  | "cloud"
+  | "hexagon"
+  | "oval";
+
+export type AgentAlignment =
+  | "left"
+  | "right"
+  | "top"
+  | "bottom"
+  | "center-horizontal"
+  | "center-vertical";
+
+export type AgentDirection = "horizontal" | "vertical";
+
+export type AgentReorderOp = "to_front" | "to_back" | "forward" | "backward";
+
+// ── Single-shape actions ────────────────────────────────────────────────────
+
+export type CreateShapeAction = {
+  action: "create";
+  shape_id: string;
+  shape_type: AgentShapeType;
+  // Required unless this is an arrow with both from_shape_id and to_shape_id
+  // set — a fully-bound arrow's position comes from the binding, not x/y.
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+  text?: string;
+  color?: string;
+  fill?: string;
+  geo?: AgentGeoKind;
+  from_shape_id?: string;
+  to_shape_id?: string;
+};
+
+export type UpdateShapeAction = {
+  action: "update";
+  shape_id: string;
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+  text?: string;
+  color?: string;
+};
+
+export type MoveShapeAction = {
+  action: "move";
+  shape_id: string;
+  x: number;
+  y: number;
+};
+
+export type DeleteShapeAction = {
+  action: "delete";
+  shape_id: string;
+};
+
+export type MessageAction = {
+  action: "message";
+  text: string;
+};
+
+// ── Batch actions (operate on multiple shapes at once) ──────────────────────
+
+export type RotateAction = {
+  action: "rotate";
+  shape_ids: string[];
+  radians: number;
+};
+
+export type ResizeAction = {
+  action: "resize";
+  shape_ids: string[];
+  scale: number;
+};
+
+export type AlignAction = {
+  action: "align";
+  shape_ids: string[];
+  alignment: AgentAlignment;
+};
+
+export type DistributeAction = {
+  action: "distribute";
+  shape_ids: string[];
+  direction: AgentDirection;
+};
+
+export type StackAction = {
+  action: "stack";
+  shape_ids: string[];
+  direction: AgentDirection;
+  gap?: number;
+};
+
+export type ReorderAction = {
+  action: "reorder";
+  shape_ids: string[];
+  operation: AgentReorderOp;
+};
+
+export type AgentAction =
+  | CreateShapeAction
+  | UpdateShapeAction
+  | MoveShapeAction
+  | DeleteShapeAction
+  | MessageAction
+  | RotateAction
+  | ResizeAction
+  | AlignAction
+  | DistributeAction
+  | StackAction
+  | ReorderAction;
+
+// ── Request / context types ─────────────────────────────────────────────────
+
+export type AgentShapeSummary = {
+  id: string;
+  type: string;
+  x: number;
+  y: number;
+  w?: number;
+  h?: number;
+  text?: string;
+};
+
+export type AgentHistoryItem = {
+  role: "user" | "assistant";
+  text: string;
+};
+
+export type AgentPromptRequest = {
+  message: string;
+  shapes: AgentShapeSummary[];
+  history: AgentHistoryItem[];
+};

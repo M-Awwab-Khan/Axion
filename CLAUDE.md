@@ -41,6 +41,10 @@ LOG_LEVEL=                  # DEBUG | INFO (default INFO)
 CLOUDINARY_CLOUD_NAME=      # Cloudinary dashboard
 CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
+LLM_MODEL=                  # litellm model string, e.g. "anthropic/claude-opus-4-8" | "openai/gpt-4o" | "gemini/gemini-2.5-flash" (default: anthropic/claude-opus-4-8)
+ANTHROPIC_API_KEY=          # required if LLM_MODEL uses the anthropic/ prefix
+OPENAI_API_KEY=             # required if LLM_MODEL uses the openai/ prefix
+GEMINI_API_KEY=             # required if LLM_MODEL uses the gemini/ prefix
 ```
 
 ## Critical non-obvious rules
@@ -62,6 +66,8 @@ CLOUDINARY_API_SECRET=
 **Native tldraw shape persistence** — `geo`, `draw`, `arrow`, `text`, `note`, `line`, `highlight`, `frame`, `image`, `video` are saved to the DB as `type: "tldraw_shape"` blocks. Content JSONB: `{ tldraw_type, props, rotation, opacity, is_locked, asset? }`. `shapeToTldrawContent(shape, asset?)` serialises them; `blockToShape()` restores them. For `image`/`video` shapes the `asset` field carries `{ id, type, props }` with `props.src` being a permanent Cloudinary URL — on restore, `extractBlockAsset()` + `editor.store.put()` must be called **before** `createShape()` or the image renders blank. `uploadAssetIfNeeded()` in `shape-persist.ts` converts `data:` URLs to Cloudinary URLs at creation time.
 
 **JWT token flow** — `lib/api/client.ts` calls `/api/auth/token` (better-auth jwt plugin), caches for 14 min, attaches as `Authorization: Bearer` on all FastAPI requests.
+
+**Diagram agent (`POST /canvases/{id}/agent/prompt`)** — natural-language → native tldraw shapes, modeled on tldraw's own `templates/agent`. Provider-agnostic via `litellm` (`core/llm.py`) — swapping `LLM_MODEL` between `anthropic/...`, `openai/...`, `gemini/...` is a config change, not a code change. The model is forced (via tool-calling) to emit a JSON batch of typed actions (`schemas/agent.py`): single-shape (`create`/`update`/`move`/`delete`/`message`) and batch (`rotate`/`resize`/`align`/`distribute`/`stack`/`reorder`, applied to multiple shape ids at once via tldraw's built-in `Editor.alignShapes`/`distributeShapes`/`stackShapes`/etc). The backend never writes a block itself — the frontend applies each action directly to the live `Editor` (`lib/agent/apply-agent-action.ts`), and the existing `registerShapePersist` side-effect handlers persist the resulting shapes automatically. Follow-up revisions ("make them bigger") work by the frontend sending a trimmed slice of local chat history plus the full current shape list with every request — there is no server-side chat history persistence.
 
 ## Docs
 

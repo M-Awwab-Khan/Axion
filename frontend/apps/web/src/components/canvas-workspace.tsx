@@ -1,19 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
-import { ArrowLeft, PanelRightClose, PanelRightOpen, Save } from "lucide-react";
+import { ArrowLeft, PanelRightClose, PanelRightOpen, Save, Sparkles } from "lucide-react";
 import type { Editor } from "tldraw";
 
 import CanvasToolbar from "@/components/canvas/canvas-toolbar";
 import TldrawCanvas from "@/components/canvas/tldraw-canvas";
 import type { ChatMessage } from "@/components/canvas/types";
 import ChatPanel from "@/components/chat/chat-panel";
-import ProgressStream from "@/components/progress-stream";
-import { useCanvasSocket } from "@/hooks/useCanvasSocket";
+import { useDiagramAgent } from "@/hooks/useDiagramAgent";
 import { useSelectionAttachments } from "@/hooks/useSelectionAttachments";
-import { blockShapeId, blockToShape, extractBlockAsset } from "@/lib/block-to-shape";
+import { blockToShape, extractBlockAsset } from "@/lib/block-to-shape";
 import { loadBlocks } from "@/lib/canvas-store";
 import { registerShapePersist, saveAll } from "@/lib/shape-persist";
 
@@ -21,8 +20,11 @@ const WELCOME: ChatMessage = {
   id: "welcome",
   role: "assistant",
   content:
-    "Hey! This is your learning canvas. Add text/notes, drop files, or ask me to generate animations and diagrams.",
+    "Hey! This is your learning canvas. Add text/notes, drop files, or ask me to generate diagrams.",
 };
+
+/** How many prior turns to send as follow-up context (e.g. "make them bigger"). */
+const HISTORY_WINDOW = 10;
 
 type Props = { canvasId: string };
 
@@ -31,12 +33,11 @@ export default function CanvasWorkspace({ canvasId }: Props) {
   const [chatOpen, setChatOpen] = useState(true);
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME]);
   const [input, setInput] = useState("");
-  const [sending, setSending] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
   const loadedRef = useRef(false);
 
   const attachments = useSelectionAttachments(editor);
-  const socket = useCanvasSocket(canvasId);
+  const { sendPrompt, sending, lastError } = useDiagramAgent(editor, canvasId);
 
   const handleEditorReady = useCallback(
     async (ed: Editor) => {
@@ -61,25 +62,12 @@ export default function CanvasWorkspace({ canvasId }: Props) {
   );
 
   useEffect(() => {
-    if (!socket.lastBlock || !editor) return;
-    const asset = extractBlockAsset(socket.lastBlock);
-    if (asset) editor.store.put([asset as never]);
-    editor.createShape(blockToShape(socket.lastBlock));
-    editor.select(blockShapeId(socket.lastBlock.id) as never);
-    socket.ackBlock();
-  }, [socket.lastBlock, socket, editor]);
-
-  useEffect(() => {
-    if (!socket.lastError) return;
+    if (!lastError) return;
     setMessages((prev) => [
       ...prev,
-      {
-        id: `err-${Date.now()}`,
-        role: "assistant",
-        content: `⚠️ ${socket.lastError!.message}`,
-      },
+      { id: `err-${Date.now()}`, role: "assistant", content: `⚠️ ${lastError}` },
     ]);
-  }, [socket.lastError]);
+  }, [lastError]);
 
   useEffect(() => {
     if (!editor) return;
@@ -103,31 +91,21 @@ export default function CanvasWorkspace({ canvasId }: Props) {
     const text = input.trim();
     if (!text || sending) return;
 
-    setMessages((prev) => [
-      ...prev,
-      { id: crypto.randomUUID(), role: "user", content: text },
-    ]);
+    const history = messages
+      .filter((m) => m.id !== "welcome")
+      .slice(-HISTORY_WINDOW)
+      .map((m) => ({ role: m.role, text: m.content }));
+
+    setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: "user", content: text }]);
     setInput("");
-    setSending(true);
 
-    socket.sendPrompt(text);
-
-    await new Promise((r) => setTimeout(r, 400));
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: crypto.randomUUID(),
-        role: "assistant",
-        content: "On it — generating that for you now.",
-      },
-    ]);
-  }, [input, sending, socket]);
-
-  useEffect(() => {
-    if (sending && socket.status?.stage === "done") {
-      setSending(false);
-    }
-  }, [sending, socket.status]);
+    await sendPrompt(text, history, (assistantText) => {
+      setMessages((prev) => [
+        ...prev,
+        { id: crypto.randomUUID(), role: "assistant", content: assistantText },
+      ]);
+    });
+  }, [input, sending, messages, sendPrompt]);
 
   return (
     <div className="flex h-svh w-screen overflow-hidden bg-[#fff7df]">
@@ -179,11 +157,17 @@ export default function CanvasWorkspace({ canvasId }: Props) {
             onInputChange={setInput}
             onSend={sendMessage}
             progress={
-              <ProgressStream
-                connection={socket.connection}
-                status={socket.status}
-                error={socket.lastError}
-              />
+              sending ? (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="flex items-center gap-2 border-b-2 border-[#25211b]/10 bg-[#fff7df] px-4 py-3 text-xs font-bold text-[#7c5cff]"
+                >
+                  <Sparkles className="size-3.5 animate-pulse" />
+                  Generating diagram…
+                </motion.div>
+              ) : undefined
             }
           />
         )}

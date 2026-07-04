@@ -11,6 +11,10 @@ services:
     volumes:
       - ./app:/app:cached
       - ./pyproject.toml:/app/pyproject.toml:ro
+      # Google Cloud service-account key for Vertex AI (litellm's
+      # GOOGLE_APPLICATION_CREDENTIALS lookup) — mounted read-only at the same
+      # host path so .env doesn't need a container-specific override.
+      - ${GOOGLE_APPLICATION_CREDENTIALS:-/dev/null}:${GOOGLE_APPLICATION_CREDENTIALS:-/dev/null}:ro
     ports:
       - "8000:8000"
     env_file:
