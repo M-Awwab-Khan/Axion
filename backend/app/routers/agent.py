@@ -10,7 +10,7 @@ from core.logger import logger
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
-from schemas.agent import AGENT_ACTION_TOOL_SCHEMA, AgentActionBatch, AgentPromptRequest
+from schemas.agent import AGENT_TOOLS, AgentActionBatch, AgentPromptRequest
 from services.canvas import CanvasService
 from sqlalchemy.orm import Session
 
@@ -23,9 +23,11 @@ def _build_messages(body: AgentPromptRequest) -> list[dict]:
     return messages
 
 
-def _stream_actions(batch: AgentActionBatch) -> Generator[str, None, None]:
+def _stream_actions(batch: AgentActionBatch, canvas_id: uuid.UUID) -> Generator[str, None, None]:
     for action in batch.actions:
-        yield f"data: {json.dumps(action.model_dump(exclude_none=True))}\n\n"
+        payload = action.model_dump(exclude_none=True)
+        logger.info("── agent SSE out ── canvas=%s %s", canvas_id, payload)
+        yield f"data: {json.dumps(payload)}\n\n"
     yield "event: done\ndata: {}\n\n"
 
 
@@ -40,27 +42,37 @@ def prompt_agent(
     # Ownership check — raises 404/403 exactly like the REST canvas/block endpoints.
     CanvasService(db).get_canvas(canvas_id, current_user.id)
 
+    logger.info(
+        "── agent request ── canvas=%s user=%s message=%r shapes=%d history=%d",
+        canvas_id,
+        current_user.id,
+        body.message,
+        len(body.shapes),
+        len(body.history),
+    )
+
     system_prompt = build_agent_system_prompt(body.shapes)
     messages = _build_messages(body)
 
     raw_actions = llm.generate_actions(
         system_prompt=system_prompt,
         messages=messages,
-        tool_schema=AGENT_ACTION_TOOL_SCHEMA,
+        tools=AGENT_TOOLS,
     )
 
     try:
-        logger.info("raw_actions: %s", raw_actions)
         batch = AgentActionBatch.model_validate({"actions": raw_actions})
     except ValidationError as exc:
-        logger.error("Agent action batch failed validation: %s", exc)
+        logger.error(
+            "Agent action batch failed validation: %s | raw_actions=%s", exc, raw_actions
+        )
         raise HTTPException(status_code=502, detail="Model returned malformed actions.") from exc
 
     logger.info(
-        "Agent prompt for canvas=%s user=%s produced %d action(s)",
+        "── agent request done ── canvas=%s user=%s produced %d action(s)",
         canvas_id,
         current_user.id,
         len(batch.actions),
     )
 
-    return StreamingResponse(_stream_actions(batch), media_type="text/event-stream")
+    return StreamingResponse(_stream_actions(batch, canvas_id), media_type="text/event-stream")

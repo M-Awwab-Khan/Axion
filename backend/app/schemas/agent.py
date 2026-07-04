@@ -157,169 +157,314 @@ class AgentPromptRequest(BaseModel):
     history: list[AgentHistoryItem] = Field(default_factory=list)
 
 
-# ── Tool schema (hand-written — see comment below) ──────────────────────────────
+# ── Tools (hand-written — see comment below) ────────────────────────────────────
 
-# Hand-written as a SINGLE FLAT object schema (every field from every action
-# type as an optional property, discriminated by the `action` enum) rather
-# than a `oneOf` of per-action object schemas.
+# One small, single-purpose tool per action verb, instead of one big
+# polymorphic tool with an `action` discriminator field.
 #
-# We tried `oneOf` + `const` first (the natural mapping from the discriminated
-# Pydantic union below) and it silently broke on Gemini/Vertex: their function
-# calling schema support is a subset of OpenAPI 3.0 that does not include
-# `oneOf`/`anyOf` or `const` at all. litellm's schema translation drops what it
-# can't map, so the model received a near-empty items schema and started
-# emitting bare integers instead of action objects. A flat object with a plain
-# `enum` discriminator and optional properties is well within every major
-# provider's supported schema subset (OpenAI, Anthropic, Gemini/Vertex).
-# Pydantic's discriminated union (below) still enforces the real per-action
-# required fields server-side — a model that sends `action: "create"` without
-# `x`/`y` still fails validation and surfaces as a clear 502, it's just the
-# *wire* schema handed to the model that's flat.
+# We previously used a single tool taking one `actions: array<...>` argument,
+# first as a `oneOf` of per-action object schemas, then as one flat object
+# with every field from every action as an optional property. Both were
+# unreliable on Gemini/Vertex: `oneOf`/`const` aren't in the OpenAPI 3.0
+# subset Gemini's function calling supports at all (litellm's schema
+# translation drops what it can't map, so the model got a near-empty items
+# schema and emitted bare integers instead of action objects); the flat
+# fallback fixed that but still asked the model to pick the right handful of
+# fields out of ~15 on every single item, which is exactly the kind of
+# large-object-with-many-optional-properties shape Gemini is least reliable
+# with. Splitting into ~15 tiny tools — most with 1-3 fields, discriminated
+# by *which tool was called* rather than a field inside its arguments —
+# removes the discriminator field entirely and keeps every individual
+# schema small, which every provider's function calling (OpenAI, Anthropic,
+# Gemini/Vertex) handles reliably.
+#
+# `expand_tool_call()` translates a (tool name, parsed arguments) pair back
+# into the flat `{"action": ..., ...}` dicts the rest of the app already
+# understands (Pydantic validation via `AgentActionBatch` below, SSE
+# streaming in routers/agent.py, and the frontend action dispatcher are all
+# unchanged) — only the wire interface shown to the model changed.
 
-_ACTION_FIELD_GUIDE = """\
-Fields used per `action` value (omit fields that don't apply):
-- create: shape_id, shape_type, x, y, w?, h?, text?, color?, fill?, geo?, \
-from_shape_id?, to_shape_id? — x/y may be omitted ONLY for an arrow that sets \
-BOTH from_shape_id and to_shape_id (a bound arrow's position comes from the \
-binding, not x/y)
-- update: shape_id, x?, y?, w?, h?, text?, color?
-- move: shape_id, x, y
-- delete: shape_id
-- message: text
-- rotate: shape_ids, radians
-- resize: shape_ids, scale
-- align: shape_ids, alignment
-- distribute: shape_ids, direction
-- stack: shape_ids, direction, gap?
-- reorder: shape_ids, operation
-"""
+_SHAPE_ID_DESC = "An id from the current canvas, or a placeholder made up earlier this turn."
+_SHAPE_IDS_FIELD = {"type": "array", "items": {"type": "string"}, "description": _SHAPE_ID_DESC}
+_GEO_ENUM = ["rectangle", "ellipse", "diamond", "triangle", "cloud", "hexagon", "oval"]
 
-AGENT_ACTION_TOOL_SCHEMA: dict = {
-    "type": "object",
-    "required": ["actions"],
-    "properties": {
-        "actions": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "description": _ACTION_FIELD_GUIDE,
-                "required": ["action"],
-                "properties": {
-                    "action": {
-                        "type": "string",
-                        "enum": [
-                            "create",
-                            "update",
-                            "move",
-                            "delete",
-                            "message",
-                            "rotate",
-                            "resize",
-                            "align",
-                            "distribute",
-                            "stack",
-                            "reorder",
-                        ],
-                    },
-                    "shape_id": {
-                        "type": "string",
-                        "description": (
-                            "A single shape id — either an id from the current canvas "
-                            "context, or a placeholder invented earlier in this batch. "
-                            "Used by create/update/move/delete."
-                        ),
-                    },
-                    "shape_ids": {
-                        "type": "array",
-                        "items": {"type": "string"},
-                        "description": (
-                            "Multiple shape ids to apply a batch operation to. Used by "
-                            "rotate/resize/align/distribute/stack/reorder."
-                        ),
-                    },
-                    "shape_type": {
-                        "type": "string",
-                        "enum": ["geo", "arrow", "text", "note"],
-                        "description": "Only used by create.",
-                    },
-                    "x": {
-                        "type": "number",
-                        "description": (
-                            "Used by create/update/move. Required for create UNLESS it's an "
-                            "arrow with both from_shape_id and to_shape_id set."
-                        ),
-                    },
-                    "y": {
-                        "type": "number",
-                        "description": (
-                            "Used by create/update/move. Required for create UNLESS it's an "
-                            "arrow with both from_shape_id and to_shape_id set."
-                        ),
-                    },
-                    "w": {"type": "number", "description": "Width. Used by create/update."},
-                    "h": {"type": "number", "description": "Height. Used by create/update."},
-                    "text": {
-                        "type": "string",
-                        "description": "Label text (create/update) or reply text (message).",
-                    },
-                    "color": {"type": "string", "description": "Used by create/update."},
-                    "fill": {"type": "string", "description": "Only used by create (geo shapes)."},
-                    "geo": {
-                        "type": "string",
-                        "enum": [
-                            "rectangle",
-                            "ellipse",
-                            "diamond",
-                            "triangle",
-                            "cloud",
-                            "hexagon",
-                            "oval",
-                        ],
-                        "description": "Only used by create when shape_type is geo.",
-                    },
-                    "from_shape_id": {
-                        "type": "string",
-                        "description": "Only used by create when shape_type is arrow.",
-                    },
-                    "to_shape_id": {
-                        "type": "string",
-                        "description": "Only used by create when shape_type is arrow.",
-                    },
-                    "radians": {
-                        "type": "number",
-                        "description": "Delta rotation in radians. Only used by rotate.",
-                    },
-                    "scale": {
-                        "type": "number",
-                        "description": (
-                            "Uniform scale factor, e.g. 1.5 = 50% bigger. Only used by resize."
-                        ),
-                    },
-                    "alignment": {
-                        "type": "string",
-                        "enum": [
-                            "left",
-                            "right",
-                            "top",
-                            "bottom",
-                            "center-horizontal",
-                            "center-vertical",
-                        ],
-                        "description": "Only used by align.",
-                    },
-                    "direction": {
-                        "type": "string",
-                        "enum": ["horizontal", "vertical"],
-                        "description": "Only used by distribute/stack.",
-                    },
-                    "gap": {"type": "number", "description": "Only used by stack."},
-                    "operation": {
-                        "type": "string",
-                        "enum": ["to_front", "to_back", "forward", "backward"],
-                        "description": "Only used by reorder.",
-                    },
+
+def _tool(name: str, description: str, parameters: dict) -> dict:
+    return {
+        "type": "function",
+        "function": {"name": name, "description": description, "parameters": parameters},
+    }
+
+
+def _array_tool(name: str, description: str, item_name: str, item_schema: dict) -> dict:
+    """A tool taking one batch array argument, e.g. `create_boxes(boxes: [...])`."""
+    return _tool(
+        name,
+        description,
+        {
+            "type": "object",
+            "required": [item_name],
+            "properties": {
+                item_name: {"type": "array", "items": item_schema},
+            },
+        },
+    )
+
+
+AGENT_TOOLS: list[dict] = [
+    _array_tool(
+        "create_boxes",
+        "Create one or more box shapes (rectangles, ellipses, diamonds, etc).",
+        "boxes",
+        {
+            "type": "object",
+            "required": ["shape_id", "x", "y"],
+            "properties": {
+                "shape_id": {"type": "string", "description": "A new id you make up."},
+                "x": {"type": "number"},
+                "y": {"type": "number"},
+                "w": {"type": "number", "description": "Width, default 150."},
+                "h": {"type": "number", "description": "Height, default 80."},
+                "text": {"type": "string", "description": "Label text inside the box."},
+                "color": {"type": "string", "description": "e.g. black, blue, red, green."},
+                "fill": {"type": "string", "description": "e.g. solid, none, semi, pattern."},
+                "geo": {"type": "string", "enum": _GEO_ENUM, "description": "Default rectangle."},
+            },
+        },
+    ),
+    _array_tool(
+        "create_text_labels",
+        "Create one or more plain text labels (no background box).",
+        "labels",
+        {
+            "type": "object",
+            "required": ["shape_id", "x", "y"],
+            "properties": {
+                "shape_id": {"type": "string", "description": "A new id you make up."},
+                "x": {"type": "number"},
+                "y": {"type": "number"},
+                "w": {"type": "number", "description": "Wrap width, default 200."},
+                "text": {"type": "string"},
+                "color": {"type": "string", "description": "e.g. black, blue, red, green."},
+            },
+        },
+    ),
+    _array_tool(
+        "create_notes",
+        "Create one or more sticky notes.",
+        "notes",
+        {
+            "type": "object",
+            "required": ["shape_id", "x", "y"],
+            "properties": {
+                "shape_id": {"type": "string", "description": "A new id you make up."},
+                "x": {"type": "number"},
+                "y": {"type": "number"},
+                "text": {"type": "string"},
+                "color": {"type": "string", "description": "e.g. yellow, blue, green."},
+            },
+        },
+    ),
+    _array_tool(
+        "create_arrows",
+        (
+            "Create one or more arrows. To connect two existing/just-created shapes, set "
+            "from_shape_id/to_shape_id and omit x/y/w/h — the arrow will follow those shapes. "
+            "For a floating arrow with no connection, set x/y (and optionally w/h) instead."
+        ),
+        "arrows",
+        {
+            "type": "object",
+            "required": ["shape_id"],
+            "properties": {
+                "shape_id": {"type": "string", "description": "A new id you make up."},
+                "from_shape_id": {"type": "string", "description": "Arrow's start shape."},
+                "to_shape_id": {"type": "string", "description": "Arrow's end shape."},
+                "x": {"type": "number", "description": "Start point. Only for a floating arrow."},
+                "y": {"type": "number", "description": "Start point. Only for a floating arrow."},
+                "w": {"type": "number", "description": "End x offset. Only for a floating arrow."},
+                "h": {"type": "number", "description": "End y offset. Only for a floating arrow."},
+                "text": {"type": "string", "description": "Label text on the arrow."},
+                "color": {"type": "string", "description": "e.g. black, blue, red, green."},
+            },
+        },
+    ),
+    _array_tool(
+        "update_shapes",
+        "Change properties of one or more existing shapes (position, size, text, or color).",
+        "updates",
+        {
+            "type": "object",
+            "required": ["shape_id"],
+            "properties": {
+                "shape_id": {"type": "string", "description": _SHAPE_ID_DESC},
+                "x": {"type": "number"},
+                "y": {"type": "number"},
+                "w": {"type": "number"},
+                "h": {"type": "number"},
+                "text": {"type": "string"},
+                "color": {"type": "string"},
+            },
+        },
+    ),
+    _array_tool(
+        "move_shapes",
+        "Move one or more existing shapes to a new position.",
+        "moves",
+        {
+            "type": "object",
+            "required": ["shape_id", "x", "y"],
+            "properties": {
+                "shape_id": {"type": "string", "description": _SHAPE_ID_DESC},
+                "x": {"type": "number"},
+                "y": {"type": "number"},
+            },
+        },
+    ),
+    _tool(
+        "delete_shapes",
+        "Delete one or more existing shapes.",
+        {
+            "type": "object",
+            "required": ["shape_ids"],
+            "properties": {
+                "shape_ids": _SHAPE_IDS_FIELD,
+            },
+        },
+    ),
+    _tool(
+        "align_shapes",
+        "Align multiple existing shapes to a shared edge or center line.",
+        {
+            "type": "object",
+            "required": ["shape_ids", "alignment"],
+            "properties": {
+                "shape_ids": _SHAPE_IDS_FIELD,
+                "alignment": {
+                    "type": "string",
+                    "enum": [
+                        "left",
+                        "right",
+                        "top",
+                        "bottom",
+                        "center-horizontal",
+                        "center-vertical",
+                    ],
                 },
             },
         },
-    },
-}
+    ),
+    _tool(
+        "distribute_shapes",
+        "Space multiple existing shapes evenly along an axis.",
+        {
+            "type": "object",
+            "required": ["shape_ids", "direction"],
+            "properties": {
+                "shape_ids": _SHAPE_IDS_FIELD,
+                "direction": {"type": "string", "enum": ["horizontal", "vertical"]},
+            },
+        },
+    ),
+    _tool(
+        "stack_shapes",
+        "Arrange multiple existing shapes into a neat stack along an axis.",
+        {
+            "type": "object",
+            "required": ["shape_ids", "direction"],
+            "properties": {
+                "shape_ids": _SHAPE_IDS_FIELD,
+                "direction": {"type": "string", "enum": ["horizontal", "vertical"]},
+                "gap": {"type": "number", "description": "Pixel gap between shapes."},
+            },
+        },
+    ),
+    _tool(
+        "rotate_shapes",
+        "Rotate one or more existing shapes by a delta angle.",
+        {
+            "type": "object",
+            "required": ["shape_ids", "radians"],
+            "properties": {
+                "shape_ids": _SHAPE_IDS_FIELD,
+                "radians": {"type": "number", "description": "Delta rotation in radians."},
+            },
+        },
+    ),
+    _tool(
+        "resize_shapes",
+        "Scale one or more existing shapes up or down.",
+        {
+            "type": "object",
+            "required": ["shape_ids", "scale"],
+            "properties": {
+                "shape_ids": _SHAPE_IDS_FIELD,
+                "scale": {"type": "number", "description": "Scale factor, e.g. 1.5 = 50% bigger."},
+            },
+        },
+    ),
+    _tool(
+        "reorder_shapes",
+        "Change the front-to-back stacking order of one or more existing shapes.",
+        {
+            "type": "object",
+            "required": ["shape_ids", "operation"],
+            "properties": {
+                "shape_ids": _SHAPE_IDS_FIELD,
+                "operation": {
+                    "type": "string",
+                    "enum": ["to_front", "to_back", "forward", "backward"],
+                },
+            },
+        },
+    ),
+    _tool(
+        "send_message",
+        "Send a short conversational reply to the user, with or without other tool calls.",
+        {
+            "type": "object",
+            "required": ["text"],
+            "properties": {
+                "text": {"type": "string", "description": "The reply text shown to the user."},
+            },
+        },
+    ),
+]
+
+
+def expand_tool_call(name: str, arguments: dict) -> list[dict]:
+    """Translate one parsed tool call into the flat `{"action": ..., ...}` dicts
+    the rest of the app (AgentActionBatch, SSE streaming, frontend dispatcher)
+    already understands."""
+    if name == "create_boxes":
+        return [{"action": "create", "shape_type": "geo", **b} for b in arguments.get("boxes", [])]
+    if name == "create_text_labels":
+        return [
+            {"action": "create", "shape_type": "text", **b} for b in arguments.get("labels", [])
+        ]
+    if name == "create_notes":
+        return [
+            {"action": "create", "shape_type": "note", **b} for b in arguments.get("notes", [])
+        ]
+    if name == "create_arrows":
+        return [
+            {"action": "create", "shape_type": "arrow", **b} for b in arguments.get("arrows", [])
+        ]
+    if name == "update_shapes":
+        return [{"action": "update", **b} for b in arguments.get("updates", [])]
+    if name == "move_shapes":
+        return [{"action": "move", **b} for b in arguments.get("moves", [])]
+    if name == "delete_shapes":
+        return [{"action": "delete", "shape_id": sid} for sid in arguments.get("shape_ids", [])]
+    if name in (
+        "align_shapes",
+        "distribute_shapes",
+        "stack_shapes",
+        "rotate_shapes",
+        "resize_shapes",
+        "reorder_shapes",
+    ):
+        return [{"action": name.removesuffix("_shapes"), **arguments}]
+    if name == "send_message":
+        return [{"action": "message", **arguments}]
+    return []
