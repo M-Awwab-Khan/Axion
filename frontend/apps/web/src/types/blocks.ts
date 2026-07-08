@@ -18,6 +18,7 @@ export type BlockType =
   | "quiz"
   | "flashcard_set"
   | "embed"
+  | "icon"
   | "tldraw_shape";
 
 export type BlockSource = "user" | "ai_generated";
@@ -91,6 +92,14 @@ export interface EmbedBlockContent extends BaseBlockContent {
   url: string;
 }
 
+export interface IconBlockContent extends BaseBlockContent {
+  type: "icon";
+  icon_id: string;
+  label?: string;
+  color?: string;
+  background?: string;
+}
+
 /** Minimal tldraw asset data needed to restore an image / video shape. */
 export interface TldrawAsset {
   id: string;
@@ -131,6 +140,7 @@ export type BlockContent =
   | QuizBlockContent
   | FlashcardSetBlockContent
   | EmbedBlockContent
+  | IconBlockContent
   | TldrawShapeContent;
 
 /** A content block plus its geometry + envelope, as served by the backend. */

@@ -38,6 +38,8 @@ BETTER_AUTH_URL=            # http://host.docker.internal:3001
 BETTER_AUTH_SECRET=         # must match frontend
 CORS_ORIGIN=                # http://localhost:3001
 LOG_LEVEL=                  # DEBUG | INFO (default INFO)
+AGENT_TOOL_LOGS=            # true to log diagram agent tool calls/actions
+AGENT_TOOL_LOG_COLORS=      # false to disable ANSI colors in agent tool logs
 CLOUDINARY_CLOUD_NAME=      # Cloudinary dashboard
 CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
@@ -63,13 +65,16 @@ GEMINI_API_KEY=             # required if LLM_MODEL uses the gemini/ prefix
 
 **No `persistenceKey` on tldraw** — all shapes (custom blocks + native tldraw) are saved to the backend. Removing the key prevents cross-canvas contamination and ensures new canvases start blank.
 
-**Native tldraw shape persistence** — `geo`, `draw`, `arrow`, `text`, `note`, `line`, `highlight`, `frame`, `image`, `video` are saved to the DB as `type: "tldraw_shape"` blocks. Content JSONB: `{ tldraw_type, props, rotation, opacity, is_locked, asset? }`. `shapeToTldrawContent(shape, asset?)` serialises them; `blockToShape()` restores them. For `image`/`video` shapes the `asset` field carries `{ id, type, props }` with `props.src` being a permanent Cloudinary URL — on restore, `extractBlockAsset()` + `editor.store.put()` must be called **before** `createShape()` or the image renders blank. `uploadAssetIfNeeded()` in `shape-persist.ts` converts `data:` URLs to Cloudinary URLs at creation time.
+**Native tldraw shape persistence** — `geo`, `draw`, `arrow`, `text`, `note`, `line`, `highlight`, `frame`, `image`, `video` are saved to the DB as `type: "tldraw_shape"` blocks. Content JSONB: `{ tldraw_type, props, rotation, opacity, is_locked, asset?, bindings? }`. `shapeToTldrawContent(shape, asset?, bindings?)` serialises them; `blockToShape()` restores shapes. Arrow `bindings` are restored only after all shapes are created. For `image`/`video` shapes the `asset` field carries `{ id, type, props }` with `props.src` being a permanent Cloudinary URL — on restore, `extractBlockAsset()` + `editor.store.put()` must be called **before** `createShape()` or the image renders blank. `uploadAssetIfNeeded()` in `shape-persist.ts` converts `data:` URLs to Cloudinary URLs at creation time.
+
+**Icon blocks** — built-in icons are first-class custom blocks, not Cloudinary image assets. Persist as `type: "icon"`, content `{ icon_id, label?, color?, background? }`, rendered by `icon-block-shape.tsx` from `lib/icons/icon-catalog.ts`. MVP icon catalog is open/generic only; do not add official AWS/Azure/GCP service icons without explicit licensing review.
 
 **JWT token flow** — `lib/api/client.ts` calls `/api/auth/token` (better-auth jwt plugin), caches for 14 min, attaches as `Authorization: Bearer` on all FastAPI requests.
 
-**Diagram agent (`POST /canvases/{id}/agent/prompt`)** — backend-owned LangGraph agent that streams named SSE events. The model uses tool calls; when LangChain exposes streamed `tool_call_chunks`, each complete tool call is applied immediately by the frontend to the live tldraw `Editor`; existing `registerShapePersist` side effects persist resulting shapes. The frontend sends full canvas context on each request: shapes, chat history, viewport, selection, lints, todos, and optional screenshot. Visual self-review uses repeated same-route requests with `review: true` until the model emits `review_done` or stops requesting review. The backend never writes blocks directly for agent actions.
+**Diagram agent (`POST /canvases/{id}/agent/prompt`)** — backend-owned LangGraph agent that streams named SSE events. The model uses tool calls; when LangChain exposes streamed `tool_call_chunks`, each complete tool call is applied immediately by the frontend to the live tldraw `Editor`; existing `registerShapePersist` side effects persist resulting shapes. The frontend sends full canvas context on each request: shapes, chat history, viewport, selection, `editable_shape_ids`, lints, todos, and optional screenshot. Visual self-review uses repeated same-route requests with `review: true`; the screenshot is sent when viewport capture succeeds. Review edits are scoped to `editable_shape_ids`, and the backend drops duplicate/no-op actions and stops repeated dropped-action streams. The backend never writes blocks directly for agent actions.
 
 ## Docs
 
 - [`docs/backend.md`](docs/backend.md) — REST API table, data model, Cloudinary storage, auth deep-dive
 - [`docs/canvas.md`](docs/canvas.md) — block types, shape persist logic, asset handling, tldraw component overrides
+- [`docs/agent-testing-prompts.md`](docs/agent-testing-prompts.md) — manual prompt suite for diagram agent testing

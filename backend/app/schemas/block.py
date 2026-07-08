@@ -62,6 +62,14 @@ class EmbedBlockContent(BaseModel):
     url: str
 
 
+class IconBlockContent(BaseModel):
+    type: Literal["icon"]
+    icon_id: str
+    label: str | None = None
+    color: str | None = None
+    background: str | None = None
+
+
 class TldrawAsset(BaseModel):
     id: str
     type: str
@@ -87,11 +95,21 @@ BlockContent = (
     | QuizBlockContent
     | FlashcardSetBlockContent
     | EmbedBlockContent
+    | IconBlockContent
     | TldrawShapeContent
 )
 
 BlockType = Literal[
-    "text", "pdf", "image", "video", "diagram", "quiz", "flashcard_set", "embed", "tldraw_shape"
+    "text",
+    "pdf",
+    "image",
+    "video",
+    "diagram",
+    "quiz",
+    "flashcard_set",
+    "embed",
+    "icon",
+    "tldraw_shape",
 ]
 BlockSource = Literal["user", "ai_generated"]
 

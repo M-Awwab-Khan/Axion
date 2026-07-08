@@ -44,6 +44,15 @@ function contentToProps(
       return { cards: content.cards, w, h };
     case "embed":
       return { url: content.url, w, h };
+    case "icon":
+      return {
+        icon_id: content.icon_id,
+        label: content.label ?? "",
+        color: content.color ?? "#25211b",
+        background: content.background ?? "#ffffff",
+        w,
+        h,
+      };
     case "tldraw_shape":
       // Props are stored verbatim for native tldraw shapes; size comes from props itself.
       return content.props;
@@ -141,6 +150,14 @@ export function shapePropsToContent(
       return { type: "flashcard_set", cards: (props.cards as []) ?? [] };
     case "embed":
       return { type: "embed", url: (props.url as string) ?? "" };
+    case "icon-block":
+      return {
+        type: "icon",
+        icon_id: (props.icon_id as string) ?? "general-box",
+        label: (props.label as string) || undefined,
+        color: (props.color as string) || undefined,
+        background: (props.background as string) || undefined,
+      };
     default:
       return null;
   }
@@ -168,6 +185,8 @@ export function blockDisplayName(block: CanvasBlock): string {
       return `Flashcards · ${c.cards.length}`;
     case "embed":
       return `Embed · ${c.url}`;
+    case "icon":
+      return c.label || c.icon_id;
     case "tldraw_shape":
       return c.tldraw_type;
   }

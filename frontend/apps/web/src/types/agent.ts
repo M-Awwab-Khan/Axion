@@ -4,7 +4,7 @@
  * preserved on purpose, no camelCase transform layer.
  */
 
-export type AgentShapeType = "geo" | "arrow" | "text" | "note";
+export type AgentShapeType = "geo" | "arrow" | "text" | "note" | "icon";
 
 export type AgentGeoKind =
   | "rectangle"
@@ -44,6 +44,9 @@ export type CreateShapeAction = {
   fill?: string;
   geo?: AgentGeoKind;
   bend?: number;
+  icon_id?: string;
+  label?: string;
+  background?: string;
   from_shape_id?: string;
   to_shape_id?: string;
 };
@@ -58,6 +61,9 @@ export type UpdateShapeAction = {
   text?: string;
   color?: string;
   bend?: number;
+  icon_id?: string;
+  label?: string;
+  category?: string;
 };
 
 export type MoveShapeAction = {

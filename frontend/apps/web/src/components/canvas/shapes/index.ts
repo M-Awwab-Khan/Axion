@@ -4,6 +4,7 @@ import type { BlockType } from "@/types/blocks";
 
 import { DiagramBlockShapeUtil } from "./diagram-block-shape";
 import { FlashcardSetBlockShapeUtil } from "./flashcard-set-block-shape";
+import { IconBlockShapeUtil } from "./icon-block-shape";
 import { ImageBlockShapeUtil } from "./image-block-shape";
 import { PdfBlockShapeUtil } from "./pdf-block-shape";
 import { QuizBlockShapeUtil } from "./quiz-block-shape";
@@ -22,6 +23,7 @@ export const customShapeUtils = [
   DiagramBlockShapeUtil,
   QuizBlockShapeUtil,
   FlashcardSetBlockShapeUtil,
+  IconBlockShapeUtil,
 ] as const;
 
 /** Maps a logical block type → the tldraw shape-type string we registered. */
@@ -35,6 +37,7 @@ export const BLOCK_TYPE_TO_SHAPE_TYPE: Record<BlockType, string> = {
   flashcard_set: "flashcard-set-block",
   // tldraw built-ins — no custom ShapeUtil needed
   embed: "embed",
+  icon: "icon-block",
   // placeholder; blockToShape handles tldraw_shape before reaching this map
   tldraw_shape: "tldraw_shape",
 };

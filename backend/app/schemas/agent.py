@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field, model_validator
 
 # ── Single-shape actions ───────────────────────────────────────────────────────
 
-AgentShapeType = Literal["geo", "arrow", "text", "note"]
+AgentShapeType = Literal["geo", "arrow", "text", "note", "icon"]
 AgentGeoKind = Literal["rectangle", "ellipse", "diamond", "triangle", "cloud", "hexagon", "oval"]
 
 
@@ -26,6 +26,9 @@ class CreateShapeAction(BaseModel):
     fill: str | None = None
     geo: AgentGeoKind | None = None
     bend: float | None = None
+    icon_id: str | None = None
+    label: str | None = None
+    background: str | None = None
     from_shape_id: str | None = None
     to_shape_id: str | None = None
 
@@ -34,6 +37,8 @@ class CreateShapeAction(BaseModel):
         is_fully_bound_arrow = (
             self.shape_type == "arrow" and self.from_shape_id and self.to_shape_id
         )
+        if self.shape_type == "icon" and not self.icon_id:
+            raise ValueError("icon_id is required for icon create actions.")
         if not is_fully_bound_arrow and (self.x is None or self.y is None):
             raise ValueError(
                 "x/y are required for create actions except a fully-bound arrow "
@@ -148,6 +153,9 @@ class AgentShapeSummary(BaseModel):
     text: str | None = None
     color: str | None = None
     bend: float | None = None
+    icon_id: str | None = None
+    label: str | None = None
+    category: str | None = None
 
 
 class AgentHistoryItem(BaseModel):
@@ -333,6 +341,26 @@ AGENT_TOOLS: list[dict] = [
         },
     ),
     _array_tool(
+        "create_icons",
+        "Create one or more built-in generic icon shapes by icon_id.",
+        "icons",
+        {
+            "type": "object",
+            "required": ["shape_id", "icon_id", "x", "y"],
+            "properties": {
+                "shape_id": {"type": "string", "description": "A new id you make up."},
+                "icon_id": {"type": "string", "description": "An id from icon_catalog."},
+                "label": {"type": "string", "description": "Optional label shown under the icon."},
+                "x": {"type": "number"},
+                "y": {"type": "number"},
+                "w": {"type": "number", "description": "Width, default 96."},
+                "h": {"type": "number", "description": "Height, default 112."},
+                "color": {"type": "string", "description": "Icon stroke color."},
+                "background": {"type": "string", "description": "Icon card background color."},
+            },
+        },
+    ),
+    _array_tool(
         "update_shapes",
         "Change properties of one or more existing shapes (position, size, text, or color).",
         "updates",
@@ -496,6 +524,17 @@ def expand_tool_call(name: str, arguments: dict) -> list[dict]:
     if name == "create_arrows":
         return [
             {"action": "create", "shape_type": "arrow", **b} for b in arguments.get("arrows", [])
+        ]
+    if name == "create_icons":
+        return [
+            {
+                "action": "create",
+                "shape_type": "icon",
+                "w": 96,
+                "h": 112,
+                **b,
+            }
+            for b in arguments.get("icons", [])
         ]
     if name == "update_shapes":
         return [{"action": "update", **b} for b in arguments.get("updates", [])]

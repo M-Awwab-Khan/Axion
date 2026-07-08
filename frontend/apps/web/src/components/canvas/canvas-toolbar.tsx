@@ -10,6 +10,7 @@ import {
   Maximize,
   BookOpen,
   GalleryThumbnails,
+  Shapes,
 } from "lucide-react";
 import type { Editor } from "tldraw";
 
@@ -22,8 +23,10 @@ import {
 import { uploadFileApi } from "@/lib/api/upload";
 import { blockShapeId, blockToShape } from "@/lib/block-to-shape";
 import { toast } from "sonner";
+import IconLibraryPanel from "./icon-library-panel";
 import FlashcardModal, { type FlashcardDraft } from "./modals/flashcard-modal";
 import QuizModal from "./modals/quiz-modal";
+import type { IconCatalogItem } from "@/lib/icons/icon-catalog";
 import type { QuizQuestion } from "@/types/blocks";
 
 type Props = {
@@ -47,6 +50,7 @@ export default function CanvasToolbar({ editor, canvasId }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [flashcardOpen, setFlashcardOpen] = useState(false);
   const [quizOpen, setQuizOpen] = useState(false);
+  const [iconLibraryOpen, setIconLibraryOpen] = useState(false);
 
   const disabled = !editor;
 
@@ -152,6 +156,26 @@ export default function CanvasToolbar({ editor, canvasId }: Props) {
     toast.success("Quiz added");
   };
 
+  const handleCreateIcon = async (icon: IconCatalogItem) => {
+    setIconLibraryOpen(false);
+    if (!editor) return;
+    const bounds = editor.getViewportPageBounds();
+    await addBlock(editor, canvasId, {
+      type: "icon",
+      source: "user",
+      content: {
+        type: "icon",
+        icon_id: icon.id,
+        label: icon.name,
+        color: "#25211b",
+        background: "#ffffff",
+      },
+      position: { x: bounds.x + bounds.w / 2 - 48, y: bounds.y + bounds.h / 2 - 56 },
+      size: { width: 96, height: 112 },
+    });
+    toast.success(`Added ${icon.name}`);
+  };
+
   const btn =
     "grid size-10 place-items-center rounded-xl bg-white/95 text-[#25211b] shadow-[0_3px_0_#25211b] ring-2 ring-[#25211b] transition hover:-translate-y-0.5 disabled:opacity-40 disabled:hover:translate-y-0";
 
@@ -176,6 +200,15 @@ export default function CanvasToolbar({ editor, canvasId }: Props) {
             aria-label="Upload file"
           >
             <FileUp className="size-5" />
+          </button>
+          <button
+            className={btn}
+            disabled={disabled}
+            onClick={() => setIconLibraryOpen(true)}
+            title="Open icon library"
+            aria-label="Open icon library"
+          >
+            <Shapes className="size-5" />
           </button>
           <button
             className={btn}
@@ -257,6 +290,9 @@ export default function CanvasToolbar({ editor, canvasId }: Props) {
           onClose={() => setQuizOpen(false)}
           onConfirm={handleCreateQuiz}
         />
+      )}
+      {iconLibraryOpen && (
+        <IconLibraryPanel onClose={() => setIconLibraryOpen(false)} onSelect={handleCreateIcon} />
       )}
     </>
   );

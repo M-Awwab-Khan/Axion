@@ -56,17 +56,21 @@ storage.delete(public_id: str, *, resource_type: str = "image") -> None
 
 Named logger `axion` (`core/logger.py`). `LOG_LEVEL` env var controls level (default `INFO`). `httpx` and `uvicorn.access` silenced to `WARNING`.
 
+Diagram agent tool-call debugging can be enabled with `AGENT_TOOL_LOGS=true`. Logs include streamed tool calls, expanded actions, accepted actions, dropped duplicate/no-op/out-of-scope actions, and stream circuit-breaker stops. Set `AGENT_TOOL_LOG_COLORS=false` to disable ANSI colors.
+
 ## Schemas (`schemas/block.py`)
 
 `BlockContent` is a discriminated union on `"type"`:  
-`TextBlockContent | PdfBlockContent | ImageBlockContent | VideoBlockContent | DiagramBlockContent | QuizBlockContent | FlashcardSetBlockContent | EmbedBlockContent | TldrawShapeContent`
+`TextBlockContent | PdfBlockContent | ImageBlockContent | VideoBlockContent | DiagramBlockContent | QuizBlockContent | FlashcardSetBlockContent | EmbedBlockContent | IconBlockContent | TldrawShapeContent`
+
+`IconBlockContent` — `{ type: "icon", icon_id: str, label: str | None, color: str | None, background: str | None }`. Icons are first-class custom blocks rendered from the frontend's built-in open/generic icon catalog. They are not uploaded to Cloudinary.
 
 `TldrawShapeContent` — `{ type: "tldraw_shape", tldraw_type: str, props: dict, rotation: float, opacity: float, is_locked: bool, asset: TldrawAsset | None }`.  
 `TldrawAsset` — `{ id: str, type: str, props: dict }`. Present only for tldraw `image` / `video` shapes; carries the Cloudinary URL in `props.src` so the asset can be re-registered on restore.
 
 ## Diagram agent (`agents/diagram/*`, `schemas/agent.py`, `routers/agent.py`)
 
-`POST /canvases/{canvas_id}/agent/prompt` — streams named SSE events from a backend-owned LangGraph diagram agent. The model uses tool calls for schema reliability; when LangChain exposes streamed `tool_call_chunks`, the backend forwards each complete validated tool call immediately instead of waiting for the whole diagram. The frontend sends the current canvas context (`shapes`, `viewport`, `selection`, `lints`, optional `screenshot`, `todos`, and chat `history`) with each request.
+`POST /canvases/{canvas_id}/agent/prompt` — streams named SSE events from a backend-owned LangGraph diagram agent. The model uses tool calls for schema reliability; when LangChain exposes streamed `tool_call_chunks`, the backend forwards each complete validated tool call immediately instead of waiting for the whole diagram. The frontend sends the current canvas context (`shapes`, `viewport`, `selection`, `editable_shape_ids`, `lints`, optional `screenshot`, `todos`, and chat `history`) with each request.
 
 SSE events:
 
@@ -74,16 +78,18 @@ SSE events:
 - `todo`: `{ id, text, status }` update for the agent task list.
 - `status`: short progress text.
 - `review_request`: asks the frontend to capture updated canvas context and call the same endpoint with `review: true`.
-- `review_done`: tells the frontend to stop the review loop because the model thinks the diagram looks good.
+- `review_done`: tells the frontend to stop the review loop because the model thinks the diagram looks good or because the backend stopped repeated duplicate/no-op actions.
 - `error`: recoverable model/validation error.
 - `done`: stream terminator.
 
 The backend still does not write blocks for agent actions. Shape persistence remains the responsibility of tldraw editor side effects in `registerShapePersist`.
 
-**Request** (`AgentPromptRequest`): `{ message, shapes, history, todos, viewport, selection, lints, screenshot, review }`. `shapes` is the current canvas state built client-side by the frontend, not queried from the DB. `history` is a trimmed slice of the client's local chat log. `todos`, `viewport`, `selection`, `lints`, and `screenshot` are optional visual/task context. Neither chat history nor todos are persisted server-side.
+**Request** (`AgentPromptRequest`): `{ message, shapes, history, todos, viewport, selection, editable_shape_ids, lints, screenshot, review }`. `shapes` is the current canvas state built client-side by the frontend, not queried from the DB. `history` is a trimmed slice of the client's local chat log. `todos`, `viewport`, `selection`, `editable_shape_ids`, `lints`, and `screenshot` are optional visual/task context. Neither chat history nor todos are persisted server-side.
 
-**Model call** (`agents/diagram/llm.py`): uses LangChain chat models selected by `LLM_MODEL` (`anthropic/...`, `openai/...`, or `gemini/...`) and binds the small action tools plus review/todo control tools. The graph emits each complete validated tool call as an SSE event. Review requests include the browser-captured screenshot when available; the frontend repeats review requests until the model emits `review_done` or stops requesting review.
+**Model call** (`agents/diagram/llm.py`): uses LangChain chat models selected by `LLM_MODEL` (`anthropic/...`, `openai/...`, or `gemini/...`) and binds the small action tools plus review/todo control tools. The graph emits each complete validated tool call as an SSE event. Review requests include the browser-captured screenshot when available; the frontend repeats review requests until the model emits `review_done`, stops requesting review, or reaches its safety cap.
 
-**Action schema** (`schemas/agent.py`): a Pydantic discriminated union on `action`, mirroring `BlockContent`'s pattern. Single-shape actions: `create` (restricted to `geo`/`arrow`/`text`/`note`), `update`, `move`, `delete`, `message` (conversational reply, no shape mutation). Batch actions operate on `shape_ids: list[str]` at once through tldraw editor built-ins on the frontend. The model-facing tool schema remains split into small tools for provider reliability; `expand_tool_call()` translates tool calls into flat action dicts.
+**Action schema** (`schemas/agent.py`): a Pydantic discriminated union on `action`, mirroring `BlockContent`'s pattern. Single-shape actions: `create` (supports `geo`/`arrow`/`text`/`note`/`icon`), `update`, `move`, `delete`, `message` (conversational reply, no shape mutation). Batch actions operate on `shape_ids: list[str]` at once through tldraw editor built-ins on the frontend. The model-facing tool schema remains split into small tools for provider reliability; `expand_tool_call()` translates tool calls such as `create_icons` into flat action dicts.
 
-**No new block-writing code** — the endpoint never touches `BlockService`/the DB. The frontend applies each streamed action directly to the live tldraw `Editor` (`lib/agent/apply-agent-action.ts`), and the pre-existing `registerShapePersist` side-effect handlers (see `docs/canvas.md`) pick up the resulting `editor.createShape`/`updateShape`/`deleteShape` calls and persist them as ordinary `tldraw_shape` blocks — including for shapes moved/resized/rotated via a batch action.
+**Review scoping and loop guards** — review requests include `editable_shape_ids`, normally the shapes touched by the current agent run. In review mode the backend drops edits outside that scope. The graph also drops duplicate actions and no-op updates/moves against the request's canvas snapshot; after a consecutive dropped-action streak it stops the stream and emits `review_done` instead of letting repeated model tool calls continue indefinitely.
+
+**No direct block-writing code** — the endpoint never touches `BlockService`/the DB. The frontend applies each streamed action directly to the live tldraw `Editor` (`lib/agent/apply-agent-action.ts`), and the pre-existing `registerShapePersist` side-effect handlers (see `docs/canvas.md`) pick up the resulting `editor.createShape`/`updateShape`/`deleteShape` calls. Native tldraw shapes persist as `tldraw_shape` blocks. Agent-created icons persist as first-class `icon` blocks through the custom `icon-block` shape path.

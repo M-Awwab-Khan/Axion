@@ -16,6 +16,7 @@ import type {
   AgentTodoItem,
   AgentViewport,
 } from "@/types/agent";
+import { getIconById } from "@/lib/icons/icon-catalog";
 
 const TEXT_PREVIEW_MAX_LENGTH = 120;
 
@@ -49,6 +50,22 @@ export function serializeShapesForAgent(editor: Editor, maxShapes = 60): AgentSh
 
   return selected.map((shape) => {
     const props = shape.props as Record<string, unknown>;
+    if ((shape.type as string) === "icon-block") {
+      const iconId = props.icon_id as string | undefined;
+      const icon = iconId ? getIconById(iconId) : undefined;
+      return {
+        id: shape.id,
+        type: "icon",
+        x: shape.x,
+        y: shape.y,
+        ...(typeof props.w === "number" ? { w: props.w } : {}),
+        ...(typeof props.h === "number" ? { h: props.h } : {}),
+        ...(iconId ? { icon_id: iconId } : {}),
+        ...(typeof props.label === "string" && props.label ? { label: props.label } : {}),
+        ...(icon ? { category: icon.category } : {}),
+        ...(typeof props.color === "string" ? { color: props.color } : {}),
+      };
+    }
     const text = extractTextPreview(editor, shape);
     return {
       id: shape.id,

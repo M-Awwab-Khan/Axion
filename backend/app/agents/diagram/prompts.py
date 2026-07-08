@@ -1,5 +1,6 @@
 import json
 
+from agents.diagram.icon_catalog import AGENT_ICON_CATALOG
 from schemas.agent import AgentPromptRequest
 
 
@@ -13,6 +14,7 @@ def build_diagram_system_prompt(body: AgentPromptRequest) -> str:
         "lints": [lint.model_dump(exclude_none=True) for lint in body.lints],
         "has_screenshot": bool(body.screenshot),
         "review": body.review,
+        "icon_catalog": AGENT_ICON_CATALOG,
     }
 
     return "\n".join(
@@ -22,6 +24,10 @@ def build_diagram_system_prompt(body: AgentPromptRequest) -> str:
             "Call tools as soon as each group of shapes is ready so the canvas can update "
             "while you work.",
             "Use exact ids for existing shapes and short placeholder ids for new shapes.",
+            "Use create_icons for architecture, process, business, people, and general "
+            "diagrams when an icon communicates the concept better than a plain box.",
+            "Use only icon ids from icon_catalog. If no exact icon exists, choose the "
+            "closest generic icon and label it clearly.",
             "Preserve existing user content by default. Do not delete, clear, or overwrite "
             "existing shapes unless the user explicitly asks you to delete/remove/clear them.",
             "When adding a new diagram to a non-empty canvas, place it in open space near the "

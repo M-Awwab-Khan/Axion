@@ -274,6 +274,23 @@ function applyCreate(
       if (bindings.length) editor.createBindings(bindings);
       return;
     }
+    case "icon": {
+      editor.createShape({
+        id: realId,
+        type: "icon-block",
+        x,
+        y,
+        props: {
+          icon_id: action.icon_id ?? "general-box",
+          label: action.label ?? action.text ?? "",
+          color: action.color ?? "#25211b",
+          background: action.background ?? "#ffffff",
+          w: action.w ?? 96,
+          h: action.h ?? 112,
+        },
+      } as never);
+      return;
+    }
   }
 }
 

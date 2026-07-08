@@ -28,6 +28,7 @@ const CUSTOM_BLOCK_SHAPE_TYPES = new Set([
   "diagram-block",
   "quiz-block",
   "flashcard-set-block",
+  "icon-block",
   "embed",
 ]);
 

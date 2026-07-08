@@ -4,11 +4,14 @@
 
 ```
 BlockType = "text" | "pdf" | "image" | "video" | "diagram"
-          | "quiz" | "flashcard_set" | "embed" | "tldraw_shape"
+          | "quiz" | "flashcard_set" | "embed" | "icon" | "tldraw_shape"
 ```
 
-`TldrawShapeContent` — wraps any native tldraw shape: `{ tldraw_type, props, rotation, opacity, is_locked, asset? }`.  
+`IconBlockContent` — `{ type: "icon", icon_id, label?, color?, background? }`. Built-in icons render from the local open/generic Lucide catalog and do not use Cloudinary assets.
+
+`TldrawShapeContent` — wraps any native tldraw shape: `{ tldraw_type, props, rotation, opacity, is_locked, asset?, bindings? }`.  
 `TldrawAsset` — `{ id, type, props }`. Present for `image` / `video` shapes only. `props.src` holds the permanent Cloudinary URL; re-registered with `editor.store.put()` on canvas load so the shape renders correctly.
+`bindings` is present for arrow shapes so start/end arrow bindings survive page reloads.
 
 ## Custom Shape Utils (`components/canvas/shapes/`)
 
@@ -22,6 +25,7 @@ BlockType = "text" | "pdf" | "image" | "video" | "diagram"
 | `quiz` | `quiz-block` | `quiz-block-shape.tsx` |
 | `flashcard_set` | `flashcard-set-block` | `flashcard-set-block-shape.tsx` |
 | `embed` | `embed` | tldraw built-in |
+| `icon` | `icon-block` | `icon-block-shape.tsx` |
 | `tldraw_shape` | varies (`content.tldraw_type`) | tldraw built-in |
 
 `BLOCK_TYPE_TO_SHAPE_TYPE` in `shapes/index.ts` maps block type → shape type. `tldraw_shape` maps to a placeholder string; `blockToShape()` handles it before reaching the map.
@@ -30,6 +34,7 @@ BlockType = "text" | "pdf" | "image" | "video" | "diagram"
 
 - **`blockToShape(block)`** — `CanvasBlock` → `TLShapePartial`. Special-cases `tldraw_shape`: reads `content.tldraw_type` as the tldraw shape type, restores `props`, `rotation`, `opacity`, `isLocked` directly.
 - **`extractBlockAsset(block)`** — returns a store-compatible asset record (`{ id, type, typeName:"asset", props, meta:{} }`) if the block is a `tldraw_shape` with an `asset`. Used by `CanvasWorkspace` to call `editor.store.put()` before `createShape()`.
+- **`extractBlockArrowBindings(block)`** — returns saved arrow binding metadata for `tldraw_shape` arrow blocks. `CanvasWorkspace` restores these bindings after all shapes have been created so target shapes exist.
 - **`shapeToTldrawContent(shape, asset?)`** — `TLShape` → `TldrawShapeContent`. Accepts an optional `TldrawAsset` (for image/video shapes) to include in the serialised content.
 - **`shapePropsToContent(shapeType, props)`** — inverse for custom block shapes only.
 - **`contentToProps(type, content, size)`** — maps backend content → tldraw props. `tldraw_shape` case returns `content.props` verbatim.
@@ -46,8 +51,9 @@ BlockType = "text" | "pdf" | "image" | "video" | "diagram"
 
 **Create handler:**
 - Skips shapes that already have `meta.blockId` (shapes loaded from backend).
-- `embed`: creates `embed` block, writes `blockId` to shape meta.
+- `embed` and custom content blocks such as `icon-block`: creates the matching backend block and writes `blockId` to shape meta.
 - Native types: for `image` / `video` shapes, calls `uploadAssetIfNeeded()` first — if the asset `src` is a `data:` URL (freshly picked via tldraw's media button), it is uploaded to Cloudinary and the asset in the editor is updated with the permanent URL before the block is created. Then creates a `tldraw_shape` block with `shapeToTldrawContent(shape, getShapeAsset(editor, shape))` so the asset is stored alongside the shape. Writes `blockId` to meta, then immediately patches with the latest shape state (in case shape was modified while `createBlock` was in-flight).
+For arrows, a delayed patch captures bindings created shortly after shape creation.
 
 **Delete handler:** calls `deleteBlock(blockId)` immediately; removes shape id from all dirty sets to cancel pending flushes.
 
@@ -55,7 +61,7 @@ BlockType = "text" | "pdf" | "image" | "video" | "diagram"
 
 ## `CanvasWorkspace` (`components/canvas-workspace.tsx`)
 
-- On editor mount: `loadBlocks` → for each block: `extractBlockAsset(block)` + `ed.store.put([asset])` if present, then `ed.createShape(blockToShape(block))` → `zoomToFit`. The asset must be registered before `createShape` or tldraw image/video shapes render blank.
+- On editor mount: `loadBlocks` → for each block: `extractBlockAsset(block)` + `ed.store.put([asset])` if present, then `ed.createShape(blockToShape(block))`; after all shapes exist, saved arrow bindings are recreated → `zoomToFit`. The asset must be registered before `createShape` or tldraw image/video shapes render blank.
 - Registers `registerShapePersist`; cleanup on unmount.
 - Top-left overlay: back button (`/dashboard`), Save button (`saveAll`, shows "Saving…" / "Saved ✓").
 - Bottom-right overlay: chat-toggle button (below tldraw's `HelpMenu` slot which is nulled).
@@ -82,6 +88,14 @@ No `persistenceKey` on `<Tldraw>` — shapes load exclusively from backend.
 - **`blocks.ts`** — `loadBlocksApi`, `createBlockApi`, `patchBlockApi`, `deleteBlockApi`.
 - **`upload.ts`** — `uploadFileApi(file: File): Promise<{ url, public_id, resource_type }>`. Posts to `POST /upload` via `apiFetchMultipart`. Used by `canvas-toolbar.tsx` for image/PDF uploads and by `shape-persist.ts` for tldraw media assets.
 - `canvas-store.ts` / `canvas-list-store.ts` are thin re-export shims pointing to the API layer.
+
+## Built-In Icon Library
+
+- `lib/icons/icon-catalog.ts` owns the open/generic icon metadata and search aliases.
+- `lib/icons/icon-renderer.tsx` renders Lucide icons by `icon_id` and falls back safely for unknown ids.
+- `components/canvas/icon-library-panel.tsx` is opened by the toolbar **Icons** button.
+- Selecting an icon creates an `icon` block at the current viewport center. Agent `create_icons` actions create the same `icon-block` shape type.
+- MVP intentionally excludes official AWS, Azure, and Google Cloud service icons; use generic/open symbols only.
 
 ## Dashboard (`components/dashboard/dashboard.tsx`)
 
