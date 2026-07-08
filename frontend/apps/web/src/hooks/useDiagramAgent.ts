@@ -70,7 +70,7 @@ export function useDiagramAgent(editor: Editor | null, canvasId: string): UseDia
         promptMessage: string,
         promptHistory: AgentHistoryItem[],
         currentTodos: AgentTodoItem[],
-        options: { review?: boolean } = {},
+        options: { review?: boolean; editableShapeIds?: string[] } = {},
       ): Promise<AgentReviewRequestEvent["data"] | null> => {
         const token = await getJwt();
         const body = await buildAgentPromptRequest(
@@ -91,6 +91,7 @@ export function useDiagramAgent(editor: Editor | null, canvasId: string): UseDia
         }
 
         const idMap = new Map<string, TLShapeId>();
+        const touchedShapeIds = new Set<string>();
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buffer = "";
@@ -156,10 +157,17 @@ export function useDiagramAgent(editor: Editor | null, canvasId: string): UseDia
             if (!sanitized) continue;
             try {
               editor.run(() => applyAgentAction(editor, sanitized, idMap));
+              for (const shapeId of touchedShapeIdsForAction(sanitized, idMap)) {
+                touchedShapeIds.add(shapeId);
+              }
             } catch (err) {
               console.error("Agent action failed:", sanitized, err);
             }
           }
+        }
+
+        if (touchedShapeIds.size) {
+          options.editableShapeIds?.push(...touchedShapeIds);
         }
 
         return reviewDone ? null : reviewRequest;
@@ -167,13 +175,15 @@ export function useDiagramAgent(editor: Editor | null, canvasId: string): UseDia
 
       try {
         const currentTodos = [...todos];
-        let reviewRequest = await runPrompt(message, history, currentTodos);
+        const editableShapeIds: string[] = [];
+        let reviewRequest = await runPrompt(message, history, currentTodos, { editableShapeIds });
         let reviewIterations = 0;
 
         while (reviewRequest && reviewIterations < MAX_REVIEW_ITERATIONS) {
           reviewIterations += 1;
           reviewRequest = await runPrompt(reviewRequest.message, history, currentTodos, {
             review: true,
+            editableShapeIds,
           });
         }
       } catch (err) {
@@ -188,4 +198,30 @@ export function useDiagramAgent(editor: Editor | null, canvasId: string): UseDia
   );
 
   return { sendPrompt, sending, lastError };
+}
+
+function resolveActionId(idMap: Map<string, TLShapeId>, id: string): string {
+  return idMap.get(id) ?? id;
+}
+
+function touchedShapeIdsForAction(action: AgentAction, idMap: Map<string, TLShapeId>): string[] {
+  switch (action.action) {
+    case "create": {
+      const id = idMap.get(action.shape_id);
+      return id ? [id] : [];
+    }
+    case "update":
+    case "move":
+      return [resolveActionId(idMap, action.shape_id)];
+    case "resize":
+    case "rotate":
+    case "align":
+    case "distribute":
+    case "stack":
+    case "reorder":
+      return action.shape_ids.map((id) => resolveActionId(idMap, id));
+    case "delete":
+    case "message":
+      return [];
+  }
 }

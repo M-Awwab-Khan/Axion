@@ -47,7 +47,7 @@ def _model_from_env():
 
 class LangChainActionModel:
     def __init__(self) -> None:
-        self.model = _model_from_env().bind_tools(_agent_tools(), tool_choice="required")
+        self.model = _model_from_env()
 
     def stream_actions(self, *, system_prompt: str, body: AgentPromptRequest) -> Iterator[dict]:
         messages = [SystemMessage(content=system_prompt)]
@@ -60,12 +60,15 @@ class LangChainActionModel:
             messages.append(message)
 
         messages.append(HumanMessage(content=_user_content(body)))
+        model = self.model.bind_tools(
+            _agent_tools(allow_delete=_allows_delete(body)), tool_choice="required"
+        )
 
         chunk_buffers: dict[str, dict[str, Any]] = {}
         emitted_chunk_keys: set[str] = set()
         final_tool_calls: list[dict] = []
 
-        for chunk in self.model.stream(messages):
+        for chunk in model.stream(messages):
             final_tool_calls = getattr(chunk, "tool_calls", None) or final_tool_calls
             for action in _actions_from_tool_call_chunks(chunk, chunk_buffers, emitted_chunk_keys):
                 yield action
@@ -145,9 +148,12 @@ def _tool_call_args_fragment(call: dict) -> str:
     return ""
 
 
-def _agent_tools() -> list[dict]:
+def _agent_tools(*, allow_delete: bool) -> list[dict]:
+    tools = AGENT_TOOLS if allow_delete else [
+        tool for tool in AGENT_TOOLS if tool.get("function", {}).get("name") != "delete_shapes"
+    ]
     return [
-        *AGENT_TOOLS,
+        *tools,
         _tool(
             "request_review",
             "Ask the frontend to capture the updated canvas and send another review request.",
@@ -190,6 +196,20 @@ def _tool(name: str, description: str, parameters: dict) -> dict:
         "type": "function",
         "function": {"name": name, "description": description, "parameters": parameters},
     }
+
+
+def _allows_delete(body: AgentPromptRequest) -> bool:
+    text = body.message.lower()
+    delete_phrases = (
+        "delete",
+        "remove",
+        "clear",
+        "erase",
+        "discard",
+        "get rid of",
+        "wipe",
+    )
+    return any(phrase in text for phrase in delete_phrases)
 
 
 @lru_cache(maxsize=1)

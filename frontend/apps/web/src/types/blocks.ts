@@ -98,6 +98,16 @@ export interface TldrawAsset {
   props: Record<string, unknown>;
 }
 
+export interface TldrawArrowBinding {
+  terminal: "start" | "end";
+  target_block_id?: string;
+  target_shape_id?: string;
+  normalized_anchor: { x: number; y: number };
+  is_exact: boolean;
+  is_precise: boolean;
+  snap: "none" | "edge" | "center" | "edge-point";
+}
+
 /** Wraps any tldraw-native shape (geo, draw, arrow, text, note, etc.). */
 export interface TldrawShapeContent extends BaseBlockContent {
   type: "tldraw_shape";
@@ -108,6 +118,8 @@ export interface TldrawShapeContent extends BaseBlockContent {
   is_locked: boolean;
   /** Present for image / video shapes — carries the asset so it can be re-registered on restore. */
   asset?: TldrawAsset;
+  /** Present for arrow shapes so bindings survive page reloads. */
+  bindings?: TldrawArrowBinding[];
 }
 
 export type BlockContent =

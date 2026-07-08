@@ -11,11 +11,11 @@
  *  3. All shapes: delete → backend block removed immediately.
  */
 
-import type { Editor, TLShape } from "tldraw";
+import { getArrowBindings, type Editor, type TLArrowShape, type TLShape } from "tldraw";
 
 import { createBlock, deleteBlock, patchBlock } from "@/lib/canvas-store";
 import { shapePropsToContent, shapeToTldrawContent } from "@/lib/block-to-shape";
-import type { TldrawAsset } from "@/types/blocks";
+import type { TldrawArrowBinding, TldrawAsset } from "@/types/blocks";
 import { uploadFileApi } from "@/lib/api/upload";
 
 // ── Shape type sets ───────────────────────────────────────────────────────────
@@ -104,6 +104,25 @@ function getShapeAsset(editor: Editor, shape: TLShape): TldrawAsset | undefined 
   };
 }
 
+function getShapeArrowBindings(editor: Editor, shape: TLShape): TldrawArrowBinding[] | undefined {
+  if (shape.type !== "arrow") return undefined;
+  const bindings = getArrowBindings(editor, shape as TLArrowShape);
+  return [bindings.start, bindings.end]
+    .filter((binding): binding is NonNullable<typeof binding> => Boolean(binding))
+    .map((binding) => {
+      const target = editor.getShape(binding.toId);
+      const targetBlockId = target ? getBlockId(target) : undefined;
+      return {
+        terminal: binding.props.terminal,
+        ...(targetBlockId ? { target_block_id: targetBlockId } : { target_shape_id: binding.toId }),
+        normalized_anchor: binding.props.normalizedAnchor,
+        is_exact: binding.props.isExact,
+        is_precise: binding.props.isPrecise,
+        snap: binding.props.snap,
+      };
+    });
+}
+
 /**
  * If a shape's asset has a `data:` src (freshly uploaded via tldraw's media
  * picker), upload it to Cloudinary and replace the src with the permanent URL.
@@ -152,7 +171,11 @@ export async function saveAll(editor: Editor): Promise<void> {
       if (NATIVE_TLDRAW_SHAPE_TYPES.has(shape.type)) {
         return patchBlock(blockId, {
           position: { x: shape.x, y: shape.y },
-          content: shapeToTldrawContent(shape, getShapeAsset(editor, shape)),
+          content: shapeToTldrawContent(
+            shape,
+            getShapeAsset(editor, shape),
+            getShapeArrowBindings(editor, shape),
+          ),
         });
       }
       const props = shape.props as Record<string, unknown>;
@@ -220,7 +243,11 @@ export function registerShapePersist(editor: Editor, canvasId: string): () => vo
       if (!blockId) continue;
       void patchBlock(blockId, {
         position: { x: shape.x, y: shape.y },
-        content: shapeToTldrawContent(shape, getShapeAsset(editor, shape)),
+        content: shapeToTldrawContent(
+          shape,
+          getShapeAsset(editor, shape),
+          getShapeArrowBindings(editor, shape),
+        ),
       });
     }
     dirtyNative.clear();
@@ -307,7 +334,11 @@ export function registerShapePersist(editor: Editor, canvasId: string): () => vo
             const block = await createBlock(canvasId, {
               type: "tldraw_shape",
               source: "user",
-              content: shapeToTldrawContent(shape as TLShape, getShapeAsset(editor, shape as TLShape)),
+              content: shapeToTldrawContent(
+                shape as TLShape,
+                getShapeAsset(editor, shape as TLShape),
+                getShapeArrowBindings(editor, shape as TLShape),
+              ),
               position: { x: shape.x, y: shape.y },
               size: { width: 0, height: 0 },
             });
@@ -328,8 +359,27 @@ export function registerShapePersist(editor: Editor, canvasId: string): () => vo
             if (latest) {
               void patchBlock(block.id, {
                 position: { x: latest.x, y: latest.y },
-                content: shapeToTldrawContent(latest, getShapeAsset(editor, latest)),
+                content: shapeToTldrawContent(
+                  latest,
+                  getShapeAsset(editor, latest),
+                  getShapeArrowBindings(editor, latest),
+                ),
               });
+            }
+
+            if (shape.type === "arrow") {
+              setTimeout(() => {
+                const latestArrow = editor.getShape(shape.id as never);
+                if (!latestArrow) return;
+                void patchBlock(block.id, {
+                  position: { x: latestArrow.x, y: latestArrow.y },
+                  content: shapeToTldrawContent(
+                    latestArrow,
+                    getShapeAsset(editor, latestArrow),
+                    getShapeArrowBindings(editor, latestArrow),
+                  ),
+                });
+              }, CONTENT_DEBOUNCE_MS);
             }
           } catch (err) {
             console.error("Failed to save tldraw shape:", err);

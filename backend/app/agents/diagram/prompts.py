@@ -9,6 +9,7 @@ def build_diagram_system_prompt(body: AgentPromptRequest) -> str:
         "todos": [todo.model_dump() for todo in body.todos],
         "viewport": body.viewport.model_dump() if body.viewport else None,
         "selection": body.selection,
+        "editable_shape_ids": body.editable_shape_ids,
         "lints": [lint.model_dump(exclude_none=True) for lint in body.lints],
         "has_screenshot": bool(body.screenshot),
         "review": body.review,
@@ -21,9 +22,19 @@ def build_diagram_system_prompt(body: AgentPromptRequest) -> str:
             "Call tools as soon as each group of shapes is ready so the canvas can update "
             "while you work.",
             "Use exact ids for existing shapes and short placeholder ids for new shapes.",
+            "Preserve existing user content by default. Do not delete, clear, or overwrite "
+            "existing shapes unless the user explicitly asks you to delete/remove/clear them.",
+            "When adding a new diagram to a non-empty canvas, place it in open space near the "
+            "current viewport or alongside existing content instead of replacing existing content.",
             "Prefer align/distribute/stack/resize/reorder actions for group layout edits.",
             "When review is true, focus on fixing visible layout errors and "
             "avoid restarting the diagram.",
+            "When review is true, only edit shapes listed in editable_shape_ids. Do not "
+            "move, resize, update, delete, align, distribute, stack, rotate, or reorder "
+            "anything outside editable_shape_ids.",
+            "For normal follow-up requests, only edit shapes that are clearly selected, "
+            "recently discussed, or explicitly named by the user. Leave unrelated canvas "
+            "content unchanged.",
             "During review, use the screenshot plus shapes/lints to identify visual errors.",
             "Arrows support a bend field. Use bend 0 for straight arrows; use positive or "
             "negative values around 40-160 to curve arrows around shapes, separate parallel "

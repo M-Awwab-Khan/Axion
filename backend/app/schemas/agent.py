@@ -179,6 +179,7 @@ class AgentPromptRequest(BaseModel):
     todos: list[AgentTodoItem] = Field(default_factory=list)
     viewport: AgentViewport | None = None
     selection: list[str] = Field(default_factory=list)
+    editable_shape_ids: list[str] = Field(default_factory=list)
     lints: list[AgentLint] = Field(default_factory=list)
     screenshot: str | None = None
     review: bool = False

@@ -1,6 +1,13 @@
 import type { TLShape, TLShapePartial } from "tldraw";
 
-import type { BlockContent, BlockType, CanvasBlock, TldrawAsset, TldrawShapeContent } from "@/types/blocks";
+import type {
+  BlockContent,
+  BlockType,
+  CanvasBlock,
+  TldrawArrowBinding,
+  TldrawAsset,
+  TldrawShapeContent,
+} from "@/types/blocks";
 
 import { BLOCK_TYPE_TO_SHAPE_TYPE } from "@/components/canvas/shapes";
 
@@ -52,7 +59,11 @@ function contentToProps(
  * Serialize a tldraw-native shape into a `TldrawShapeContent` block content.
  * Pass `asset` for image / video shapes so the pixel data survives a page reload.
  */
-export function shapeToTldrawContent(shape: TLShape, asset?: TldrawAsset): TldrawShapeContent {
+export function shapeToTldrawContent(
+  shape: TLShape,
+  asset?: TldrawAsset,
+  bindings?: TldrawArrowBinding[],
+): TldrawShapeContent {
   return {
     type: "tldraw_shape",
     tldraw_type: shape.type,
@@ -61,6 +72,7 @@ export function shapeToTldrawContent(shape: TLShape, asset?: TldrawAsset): Tldra
     opacity: shape.opacity,
     is_locked: shape.isLocked,
     ...(asset ? { asset } : {}),
+    ...(bindings?.length ? { bindings } : {}),
   };
 }
 
@@ -79,6 +91,12 @@ export function extractBlockAsset(block: CanvasBlock): Record<string, unknown> |
     props: c.asset.props,
     meta: {},
   };
+}
+
+export function extractBlockArrowBindings(block: CanvasBlock): TldrawArrowBinding[] {
+  if (block.type !== "tldraw_shape") return [];
+  const c = block.content as TldrawShapeContent;
+  return c.tldraw_type === "arrow" ? (c.bindings ?? []) : [];
 }
 
 /**

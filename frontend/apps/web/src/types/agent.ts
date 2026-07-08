@@ -153,6 +153,7 @@ export type AgentPromptRequest = {
   todos?: AgentTodoItem[];
   viewport?: AgentViewport;
   selection?: string[];
+  editable_shape_ids?: string[];
   lints?: AgentLint[];
   screenshot?: string;
   review?: boolean;

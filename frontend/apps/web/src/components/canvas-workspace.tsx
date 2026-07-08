@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { ArrowLeft, PanelRightClose, PanelRightOpen, Save } from "lucide-react";
-import type { Editor } from "tldraw";
+import type { Editor, TLShapeId } from "tldraw";
 
 import CanvasToolbar from "@/components/canvas/canvas-toolbar";
 import TldrawCanvas from "@/components/canvas/tldraw-canvas";
@@ -12,7 +12,12 @@ import type { ChatMessage } from "@/components/canvas/types";
 import ChatPanel from "@/components/chat/chat-panel";
 import { useDiagramAgent } from "@/hooks/useDiagramAgent";
 import { useSelectionAttachments } from "@/hooks/useSelectionAttachments";
-import { blockToShape, extractBlockAsset } from "@/lib/block-to-shape";
+import {
+  blockShapeId,
+  blockToShape,
+  extractBlockArrowBindings,
+  extractBlockAsset,
+} from "@/lib/block-to-shape";
 import { loadBlocks } from "@/lib/canvas-store";
 import { registerShapePersist, saveAll } from "@/lib/shape-persist";
 import type { AgentTodoItem } from "@/types/agent";
@@ -56,6 +61,34 @@ export default function CanvasWorkspace({ canvasId }: Props) {
           if (asset) ed.store.put([asset as never]);
           ed.createShape(blockToShape(block));
         }
+        const blockShapeIds = new Map(
+          blocks.map((block) => [block.id, blockShapeId(block.id) as TLShapeId]),
+        );
+        const bindings = blocks.flatMap((block) => {
+          const arrowId = blockShapeIds.get(block.id);
+          if (!arrowId) return [];
+          return extractBlockArrowBindings(block).flatMap((binding) => {
+            const targetId = binding.target_block_id
+              ? blockShapeIds.get(binding.target_block_id)
+              : (binding.target_shape_id as TLShapeId | undefined);
+            if (!targetId || !ed.getShape(targetId as never)) return [];
+            return [
+              {
+                type: "arrow" as const,
+                fromId: arrowId,
+                toId: targetId,
+                props: {
+                  terminal: binding.terminal,
+                  normalizedAnchor: binding.normalized_anchor,
+                  isExact: binding.is_exact,
+                  isPrecise: binding.is_precise,
+                  snap: binding.snap,
+                },
+              },
+            ];
+          });
+        });
+        if (bindings.length) ed.createBindings(bindings);
         ed.zoomToFit();
       } catch (err) {
         console.error("Failed to load blocks:", err);
