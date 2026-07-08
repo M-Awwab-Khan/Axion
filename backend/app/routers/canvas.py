@@ -1,14 +1,13 @@
 import uuid
 
-from fastapi import APIRouter, Depends, status
-from sqlalchemy.orm import Session
-
 from core.auth import CurrentUser, get_current_user
 from core.database import get_db
+from fastapi import APIRouter, Depends, status
 from schemas.block import BlockCreate, BlockPatch, BlockRead
 from schemas.canvas import CanvasCreate, CanvasRead, CanvasRename
 from services.block import BlockService
 from services.canvas import CanvasService
+from sqlalchemy.orm import Session
 
 router = APIRouter(tags=["canvases"])
 

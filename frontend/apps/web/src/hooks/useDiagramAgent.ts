@@ -4,30 +4,42 @@ import { useCallback, useState } from "react";
 import type { Editor, TLShapeId } from "tldraw";
 
 import { applyAgentAction, sanitizeAgentAction } from "@/lib/agent/apply-agent-action";
-import { serializeShapesForAgent } from "@/lib/agent/canvas-context";
+import { buildAgentPromptRequest } from "@/lib/agent/canvas-context";
 import { BACKEND_URL, getJwt } from "@/lib/api/client";
-import type { AgentAction, AgentHistoryItem, AgentPromptRequest } from "@/types/agent";
+import type {
+  AgentAction,
+  AgentHistoryItem,
+  AgentReviewRequestEvent,
+  AgentStreamEvent,
+  AgentTodoItem,
+} from "@/types/agent";
+
+export type DiagramAgentCallbacks = {
+  onAssistantMessage: (text: string) => void;
+  onTodo: (todo: AgentTodoItem) => void;
+  onStatus: (text: string | null) => void;
+};
 
 export type UseDiagramAgentResult = {
   sendPrompt: (
     message: string,
     history: AgentHistoryItem[],
-    onAssistantMessage: (text: string) => void,
+    todos: AgentTodoItem[],
+    callbacks: DiagramAgentCallbacks,
   ) => Promise<void>;
   sending: boolean;
   lastError: string | null;
 };
 
-/** Parses one `data: {...}` SSE event body into an `AgentAction`, or `null`
- * for the terminal `done` sentinel / a blank keep-alive line. */
-function parseSseEvent(rawEvent: string): AgentAction | null {
-  const dataLine = rawEvent
-    .split("\n")
-    .find((line) => line.startsWith("data:"));
+function parseSseEvent(rawEvent: string): AgentStreamEvent | null {
+  const lines = rawEvent.split("\n");
+  const eventLine = lines.find((line) => line.startsWith("event:"));
+  const dataLine = lines.find((line) => line.startsWith("data:"));
   if (!dataLine) return null;
+  const event = eventLine?.slice("event:".length).trim() || "action";
   const json = dataLine.slice("data:".length).trim();
-  if (!json || json === "{}") return null;
-  return JSON.parse(json) as AgentAction;
+  const data = json ? JSON.parse(json) : {};
+  return { event, data } as AgentStreamEvent;
 }
 
 /**
@@ -45,16 +57,27 @@ export function useDiagramAgent(editor: Editor | null, canvasId: string): UseDia
     async (
       message: string,
       history: AgentHistoryItem[],
-      onAssistantMessage: (text: string) => void,
+      todos: AgentTodoItem[],
+      callbacks: DiagramAgentCallbacks,
     ) => {
       if (!editor) return;
       setSending(true);
       setLastError(null);
 
-      try {
-        const shapes = serializeShapesForAgent(editor);
+      const runPrompt = async (
+        promptMessage: string,
+        promptHistory: AgentHistoryItem[],
+        currentTodos: AgentTodoItem[],
+        options: { review?: boolean } = {},
+      ): Promise<void> => {
         const token = await getJwt();
-        const body: AgentPromptRequest = { message, shapes, history };
+        const body = await buildAgentPromptRequest(
+          editor,
+          promptMessage,
+          promptHistory,
+          currentTodos,
+          options,
+        );
 
         const res = await fetch(`${BACKEND_URL}/canvases/${canvasId}/agent/prompt`, {
           method: "POST",
@@ -69,6 +92,7 @@ export function useDiagramAgent(editor: Editor | null, canvasId: string): UseDia
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buffer = "";
+        let reviewRequest: AgentReviewRequestEvent["data"] | null = null;
 
         while (true) {
           const { value, done } = await reader.read();
@@ -79,7 +103,7 @@ export function useDiagramAgent(editor: Editor | null, canvasId: string): UseDia
           buffer = events.pop() ?? "";
 
           for (const rawEvent of events) {
-            let action: AgentAction | null;
+            let action: AgentStreamEvent | null;
             try {
               action = parseSseEvent(rawEvent);
             } catch (err) {
@@ -88,12 +112,35 @@ export function useDiagramAgent(editor: Editor | null, canvasId: string): UseDia
             }
             if (!action) continue;
 
-            if (action.action === "message") {
-              onAssistantMessage(action.text);
+            if (action.event === "status") {
+              callbacks.onStatus(action.data.text);
               continue;
             }
 
-            const sanitized = sanitizeAgentAction(editor, action, idMap);
+            if (action.event === "todo") {
+              callbacks.onTodo(action.data);
+              continue;
+            }
+
+            if (action.event === "error") {
+              throw new Error(action.data.message);
+            }
+
+            if (action.event === "review_request") {
+              reviewRequest = action.data;
+              continue;
+            }
+
+            if (action.event !== "action") continue;
+
+            const agentAction: AgentAction = action.data;
+
+            if (agentAction.action === "message") {
+              callbacks.onAssistantMessage(agentAction.text);
+              continue;
+            }
+
+            const sanitized = sanitizeAgentAction(editor, agentAction, idMap);
             if (!sanitized) continue;
             try {
               editor.run(() => applyAgentAction(editor, sanitized, idMap));
@@ -102,10 +149,19 @@ export function useDiagramAgent(editor: Editor | null, canvasId: string): UseDia
             }
           }
         }
+
+        if (reviewRequest && !options.review) {
+          await runPrompt(reviewRequest.message, promptHistory, currentTodos, { review: true });
+        }
+      };
+
+      try {
+        await runPrompt(message, history, todos);
       } catch (err) {
         const message = err instanceof Error ? err.message : "Diagram agent request failed.";
         setLastError(message);
       } finally {
+        callbacks.onStatus(null);
         setSending(false);
       }
     },

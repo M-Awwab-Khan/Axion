@@ -148,4 +148,49 @@ export type AgentPromptRequest = {
   message: string;
   shapes: AgentShapeSummary[];
   history: AgentHistoryItem[];
+  todos?: AgentTodoItem[];
+  viewport?: AgentViewport;
+  selection?: string[];
+  lints?: AgentLint[];
+  screenshot?: string;
+  review?: boolean;
 };
+
+export type AgentTodoStatus = "todo" | "in-progress" | "done";
+
+export type AgentTodoItem = {
+  id: string;
+  text: string;
+  status: AgentTodoStatus;
+};
+
+export type AgentViewport = {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+};
+
+export type AgentLint = {
+  type: string;
+  shape_ids: string[];
+  message?: string;
+};
+
+export type AgentStatusEvent = { event: "status"; data: { text: string } };
+export type AgentTodoEvent = { event: "todo"; data: AgentTodoItem };
+export type AgentActionEvent = { event: "action"; data: AgentAction };
+export type AgentReviewRequestEvent = {
+  event: "review_request";
+  data: { reason: string; message: string; viewport?: AgentViewport | null };
+};
+export type AgentErrorEvent = { event: "error"; data: { message: string } };
+export type AgentDoneEvent = { event: "done"; data: Record<string, never> };
+
+export type AgentStreamEvent =
+  | AgentStatusEvent
+  | AgentTodoEvent
+  | AgentActionEvent
+  | AgentReviewRequestEvent
+  | AgentErrorEvent
+  | AgentDoneEvent;

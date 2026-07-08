@@ -1,12 +1,11 @@
 from typing import Dict, List, Type, TypeVar
 
+from core.logger import logger
 from fastapi import HTTPException
 from pydantic import BaseModel
 from sqlalchemy.inspection import inspect
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import text
-
-from core.logger import logger
 
 ModelType = TypeVar("ModelType")
 

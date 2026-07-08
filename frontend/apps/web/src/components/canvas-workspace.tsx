@@ -1,20 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import Link from "next/link";
-import { ArrowLeft, PanelRightClose, PanelRightOpen, Save, Sparkles } from "lucide-react";
+import { ArrowLeft, PanelRightClose, PanelRightOpen, Save } from "lucide-react";
 import type { Editor } from "tldraw";
 
 import CanvasToolbar from "@/components/canvas/canvas-toolbar";
 import TldrawCanvas from "@/components/canvas/tldraw-canvas";
 import type { ChatMessage } from "@/components/canvas/types";
+import AgentProgress from "@/components/chat/agent-progress";
 import ChatPanel from "@/components/chat/chat-panel";
 import { useDiagramAgent } from "@/hooks/useDiagramAgent";
 import { useSelectionAttachments } from "@/hooks/useSelectionAttachments";
 import { blockToShape, extractBlockAsset } from "@/lib/block-to-shape";
 import { loadBlocks } from "@/lib/canvas-store";
 import { registerShapePersist, saveAll } from "@/lib/shape-persist";
+import type { AgentTodoItem } from "@/types/agent";
 
 const WELCOME: ChatMessage = {
   id: "welcome",
@@ -34,6 +36,8 @@ export default function CanvasWorkspace({ canvasId }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME]);
   const [input, setInput] = useState("");
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
+  const [agentTodos, setAgentTodos] = useState<AgentTodoItem[]>([]);
+  const [agentStatus, setAgentStatus] = useState<string | null>(null);
   const loadedRef = useRef(false);
 
   const attachments = useSelectionAttachments(editor);
@@ -99,13 +103,25 @@ export default function CanvasWorkspace({ canvasId }: Props) {
     setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: "user", content: text }]);
     setInput("");
 
-    await sendPrompt(text, history, (assistantText) => {
-      setMessages((prev) => [
-        ...prev,
-        { id: crypto.randomUUID(), role: "assistant", content: assistantText },
-      ]);
+    await sendPrompt(text, history, agentTodos, {
+      onAssistantMessage: (assistantText) => {
+        setMessages((prev) => [
+          ...prev,
+          { id: crypto.randomUUID(), role: "assistant", content: assistantText },
+        ]);
+      },
+      onTodo: (todo) => {
+        setAgentTodos((prev) => {
+          const index = prev.findIndex((item) => item.id === todo.id);
+          if (index === -1) return [...prev, todo];
+          const next = [...prev];
+          next[index] = todo;
+          return next;
+        });
+      },
+      onStatus: setAgentStatus,
     });
-  }, [input, sending, messages, sendPrompt]);
+  }, [input, sending, messages, sendPrompt, agentTodos]);
 
   return (
     <div className="flex h-svh w-screen overflow-hidden bg-[#fff7df]">
@@ -156,19 +172,7 @@ export default function CanvasWorkspace({ canvasId }: Props) {
             attachments={attachments}
             onInputChange={setInput}
             onSend={sendMessage}
-            progress={
-              sending ? (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="flex items-center gap-2 border-b-2 border-[#25211b]/10 bg-[#fff7df] px-4 py-3 text-xs font-bold text-[#7c5cff]"
-                >
-                  <Sparkles className="size-3.5 animate-pulse" />
-                  Generating diagram…
-                </motion.div>
-              ) : undefined
-            }
+            progress={<AgentProgress status={agentStatus} todos={agentTodos} />}
           />
         )}
       </AnimatePresence>

@@ -1,15 +1,14 @@
 import uuid
 from typing import List
 
-from fastapi import HTTPException
-from sqlalchemy import func
-from sqlalchemy.orm import Session
-
 from core.logger import logger
+from fastapi import HTTPException
 from models.block import Block
 from models.canvas import Canvas
 from schemas.canvas import CanvasCreate, CanvasRename
 from services.base import BaseService
+from sqlalchemy import func
+from sqlalchemy.orm import Session
 
 
 class CanvasService(BaseService):

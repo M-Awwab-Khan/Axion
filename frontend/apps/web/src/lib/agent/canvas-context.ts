@@ -1,6 +1,21 @@
-import { renderPlaintextFromRichText, type Editor, type TLShape } from "tldraw";
+import {
+  Box,
+  FileHelpers,
+  getArrowBindings,
+  renderPlaintextFromRichText,
+  type Editor,
+  type TLArrowShape,
+  type TLShape,
+} from "tldraw";
 
-import type { AgentShapeSummary } from "@/types/agent";
+import type {
+  AgentHistoryItem,
+  AgentLint,
+  AgentPromptRequest,
+  AgentShapeSummary,
+  AgentTodoItem,
+  AgentViewport,
+} from "@/types/agent";
 
 const TEXT_PREVIEW_MAX_LENGTH = 120;
 
@@ -45,4 +60,103 @@ export function serializeShapesForAgent(editor: Editor, maxShapes = 60): AgentSh
       ...(text ? { text } : {}),
     };
   });
+}
+
+export function serializeViewportForAgent(editor: Editor): AgentViewport {
+  const bounds = editor.getViewportPageBounds();
+  return { x: bounds.x, y: bounds.y, w: bounds.w, h: bounds.h };
+}
+
+export function serializeSelectionForAgent(editor: Editor): string[] {
+  return Array.from(editor.getSelectedShapeIds());
+}
+
+export function detectAgentLints(editor: Editor): AgentLint[] {
+  const shapes = editor.getCurrentPageShapes();
+  const lints: AgentLint[] = [];
+
+  for (const shape of shapes) {
+    const props = shape.props as Record<string, unknown>;
+    if (typeof props.growY === "number" && props.growY > 5) {
+      lints.push({
+        type: "text-overflow",
+        shape_ids: [shape.id],
+        message: "Text appears to exceed the shape bounds.",
+      });
+    }
+  }
+
+  for (const shape of shapes) {
+    if (shape.type !== "arrow") continue;
+    const bindings = getArrowBindings(editor, shape as TLArrowShape);
+    if (!bindings.start || !bindings.end) {
+      lints.push({
+        type: "unbound-arrow",
+        shape_ids: [shape.id],
+        message: "Arrow is missing a start or end binding.",
+      });
+    }
+  }
+
+  for (let i = 0; i < shapes.length; i++) {
+    const a = editor.getShapePageBounds(shapes[i]);
+    if (!a) continue;
+    for (let j = i + 1; j < shapes.length; j++) {
+      const b = editor.getShapePageBounds(shapes[j]);
+      if (!b) continue;
+      if (Box.Collides(a, b)) {
+        lints.push({
+          type: "overlap",
+          shape_ids: [shapes[i].id, shapes[j].id],
+          message: "Shape bounds overlap.",
+        });
+      }
+    }
+  }
+
+  return lints.slice(0, 20);
+}
+
+export async function captureAgentScreenshot(editor: Editor): Promise<string | undefined> {
+  const bounds = editor.getViewportPageBounds();
+  const shapes = editor.getCurrentPageShapesSorted().filter((shape) => {
+    const shapeBounds = editor.getShapeMaskedPageBounds(shape);
+    return shapeBounds ? Box.Collides(bounds, shapeBounds) : false;
+  });
+  if (shapes.length === 0) return undefined;
+
+  try {
+    const result = await editor.toImage(shapes, {
+      format: "jpeg",
+      background: true,
+      bounds,
+      padding: 0,
+      pixelRatio: 1,
+      scale: 1,
+    });
+    return await FileHelpers.blobToDataUrl(result.blob);
+  } catch (err) {
+    console.warn("Failed to capture agent screenshot", err);
+    return undefined;
+  }
+}
+
+export async function buildAgentPromptRequest(
+  editor: Editor,
+  message: string,
+  history: AgentHistoryItem[],
+  todos: AgentTodoItem[],
+  options: { review?: boolean } = {},
+): Promise<AgentPromptRequest> {
+  return {
+    message,
+    history,
+    shapes: serializeShapesForAgent(editor),
+    todos,
+    viewport: serializeViewportForAgent(editor),
+    selection: serializeSelectionForAgent(editor),
+    lints: detectAgentLints(editor),
+    screenshot: await captureAgentScreenshot(editor),
+    review: options.review ?? false,
+  };
 }

@@ -151,10 +151,40 @@ class AgentHistoryItem(BaseModel):
     text: str
 
 
+class AgentTodoItem(BaseModel):
+    id: str
+    text: str
+    status: Literal["todo", "in-progress", "done"]
+
+
+class AgentViewport(BaseModel):
+    x: float
+    y: float
+    w: float
+    h: float
+
+
+class AgentLint(BaseModel):
+    type: str
+    shape_ids: list[str] = Field(default_factory=list)
+    message: str | None = None
+
+
 class AgentPromptRequest(BaseModel):
     message: str
     shapes: list[AgentShapeSummary] = Field(default_factory=list)
     history: list[AgentHistoryItem] = Field(default_factory=list)
+    todos: list[AgentTodoItem] = Field(default_factory=list)
+    viewport: AgentViewport | None = None
+    selection: list[str] = Field(default_factory=list)
+    lints: list[AgentLint] = Field(default_factory=list)
+    screenshot: str | None = None
+    review: bool = False
+
+
+class AgentStreamEvent(BaseModel):
+    event: Literal["action", "todo", "status", "review_request", "error", "done"]
+    data: dict
 
 
 # ── Tools (hand-written — see comment below) ────────────────────────────────────

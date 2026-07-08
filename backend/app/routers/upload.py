@@ -1,8 +1,7 @@
-from fastapi import APIRouter, Depends, UploadFile
-
 from core.auth import CurrentUser, get_current_user
 from core.logger import logger
 from core.storage import CloudinaryStorage, get_storage
+from fastapi import APIRouter, Depends, UploadFile
 from schemas.upload import UploadResponse
 
 router = APIRouter(prefix="/upload", tags=["upload"])

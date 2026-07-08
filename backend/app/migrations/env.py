@@ -12,8 +12,8 @@ load_dotenv()
 # Add app directory to Python path (so Alembic can import models)
 sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
 
-from core.database import Base
 import models  # noqa: F401 — registers Canvas, Block, Item with Base.metadata
+from core.database import Base
 
 # Alembic Config object
 config = context.config

@@ -1,11 +1,10 @@
 import uuid
 from datetime import datetime, timezone
 
+from core.database import Base
 from sqlalchemy import Column, DateTime, Float, ForeignKey, String
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
-
-from core.database import Base
 
 
 class Block(Base):

@@ -17,9 +17,8 @@ from functools import lru_cache
 
 import cloudinary
 import cloudinary.uploader
-from fastapi import HTTPException
-
 from core.logger import logger
+from fastapi import HTTPException
 
 # ── Result type ────────────────────────────────────────────────────────────────
 

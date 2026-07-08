@@ -1,11 +1,10 @@
 import uuid
 from datetime import datetime, timezone
 
+from core.database import Base
 from sqlalchemy import Column, DateTime, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
-
-from core.database import Base
 
 
 class Canvas(Base):
@@ -26,4 +25,6 @@ class Canvas(Base):
         onupdate=lambda: datetime.now(timezone.utc),
     )
 
-    blocks = relationship("Block", back_populates="canvas", cascade="all, delete-orphan", passive_deletes=True)
+    blocks = relationship(
+        "Block", back_populates="canvas", cascade="all, delete-orphan", passive_deletes=True
+    )

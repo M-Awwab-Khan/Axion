@@ -2,13 +2,12 @@ import os
 from typing import Generator
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, sessionmaker
-
 from core.database import get_db
+from fastapi.testclient import TestClient
 from main import app
 from models import Base
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
 
 SQLALCHEMY_DATABASE_URL = "sqlite:///./test_database.sqlite"
 

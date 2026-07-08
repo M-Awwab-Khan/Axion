@@ -4,7 +4,6 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-
 # ── Content variants ──────────────────────────────────────────────────────────
 
 class TextBlockContent(BaseModel):
@@ -91,7 +90,9 @@ BlockContent = (
     | TldrawShapeContent
 )
 
-BlockType = Literal["text", "pdf", "image", "video", "diagram", "quiz", "flashcard_set", "embed", "tldraw_shape"]
+BlockType = Literal[
+    "text", "pdf", "image", "video", "diagram", "quiz", "flashcard_set", "embed", "tldraw_shape"
+]
 BlockSource = Literal["user", "ai_generated"]
 
 

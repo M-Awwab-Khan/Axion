@@ -1,6 +1,4 @@
-import os
 from dataclasses import dataclass
-from typing import Any
 
 from cryptography.exceptions import InvalidSignature
 from fastapi import Depends, HTTPException, status
