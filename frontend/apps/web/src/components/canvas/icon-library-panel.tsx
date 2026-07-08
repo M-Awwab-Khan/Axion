@@ -30,24 +30,24 @@ export default function IconLibraryPanel({ onClose, onSelect }: Props) {
         </div>
         <button
           onClick={onClose}
-          className="grid size-9 place-items-center rounded-full bg-white ring-2 ring-[#25211b]"
+          className="grid size-9 place-items-center rounded-full bg-white text-[#25211b] shadow-[0_2px_0_#25211b] ring-2 ring-[#25211b] transition hover:-translate-y-0.5 hover:bg-[#fff7df]"
           aria-label="Close icon library"
         >
-          <X className="size-4" />
+          <X className="size-4 stroke-[3]" />
         </button>
       </div>
 
-      <label className="mb-3 flex items-center gap-2 rounded-2xl bg-white px-3 py-2 ring-2 ring-[#25211b]">
+      <label className="mb-3 flex items-center gap-2 rounded-2xl bg-white px-3 py-2 text-[#25211b] ring-2 ring-[#25211b]">
         <Search className="size-4 text-[#62594b]" />
         <input
-          className="w-full bg-transparent text-sm outline-none"
+          className="w-full bg-transparent text-sm font-semibold text-[#25211b] outline-none placeholder:text-[#8a7b66]"
           placeholder="Search server, team, chart, API..."
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
       </label>
 
-      <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
+      <div className="mb-3 flex max-h-20 flex-wrap gap-2 overflow-y-auto pr-1">
         <button
           onClick={() => setCategory(undefined)}
           className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ring-2 ring-[#25211b] ${
