@@ -280,6 +280,7 @@ function applyCreate(
         type: "icon-block",
         x,
         y,
+        meta: { source: "ai_generated" },
         props: {
           icon_id: action.icon_id ?? "general-box",
           label: action.label ?? action.text ?? "",

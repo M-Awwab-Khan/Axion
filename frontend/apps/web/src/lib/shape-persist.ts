@@ -293,35 +293,43 @@ export function registerShapePersist(editor: Editor, canvasId: string): () => vo
       if (getBlockId(shape)) return;
 
       const isEmbed = shape.type === "embed";
+      const isIcon = (shape.type as string) === "icon-block";
       const isNative = NATIVE_TLDRAW_SHAPE_TYPES.has(shape.type);
-      if (!isEmbed && !isNative) return;
+      if (!isEmbed && !isIcon && !isNative) return;
 
       const props = shape.props as Record<string, unknown>;
 
-      if (isEmbed) {
-        if (!props.url) return;
+      if (isEmbed || isIcon) {
+        const content = shapePropsToContent(shape.type, props);
+        if (!content) return;
+        if (isEmbed && !props.url) return;
         void (async () => {
           try {
             const block = await createBlock(canvasId, {
-              type: "embed",
-              source: "user",
-              content: { type: "embed", url: props.url as string },
+              type: content.type,
+              source:
+                ((shape.meta as Record<string, unknown>).source as "user" | "ai_generated") ??
+                "user",
+              content,
               position: { x: shape.x, y: shape.y },
-              size: { width: (props.w as number) ?? 400, height: (props.h as number) ?? 300 },
+              size: {
+                width: (props.w as number) ?? (isIcon ? 96 : 400),
+                height: (props.h as number) ?? (isIcon ? 112 : 300),
+              },
             });
             editor.updateShape({
               id: shape.id,
-              type: "embed",
+              type: shape.type,
               meta: {
                 blockId: block.id,
                 canvasId: block.canvas_id,
-                source: "user",
-                kind: "embed",
+                source: block.source,
+                kind: block.type,
                 createdAt: block.created_at,
               },
-            });
+            } as never);
           } catch (err) {
-            console.error("Failed to save embed block:", err);
+            console.error(`Failed to save ${shape.type} block:`, err);
           }
         })();
       } else {
