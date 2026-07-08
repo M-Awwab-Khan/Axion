@@ -1,6 +1,64 @@
 import { motion, useReducedMotion } from "framer-motion";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import type { Components } from "react-markdown";
 
 import type { ChatMessage } from "@/components/canvas/types";
+
+function chatMarkdownComponents(isUser: boolean): Components {
+  const text = isUser ? "text-white" : "text-[#25211b]";
+  const muted = isUser ? "text-white/80" : "text-[#7a6b5c]";
+  return {
+    p: ({ children }) => <p className={`mb-2 last:mb-0 ${text}`}>{children}</p>,
+    strong: ({ children }) => <strong className={`font-extrabold ${text}`}>{children}</strong>,
+    em: ({ children }) => <em className="italic">{children}</em>,
+    ul: ({ children }) => <ul className={`mb-2 list-disc pl-5 ${text}`}>{children}</ul>,
+    ol: ({ children }) => <ol className={`mb-2 list-decimal pl-5 ${text}`}>{children}</ol>,
+    li: ({ children }) => <li className="mb-0.5 leading-relaxed">{children}</li>,
+    a: ({ href, children }) => (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={isUser ? "underline underline-offset-2" : "text-[#4078f2] underline underline-offset-2"}
+      >
+        {children}
+      </a>
+    ),
+    code: ({ className, children, ...props }) => {
+      const isBlock = className?.includes("language-");
+      if (isBlock) {
+        return (
+          <code className={`${className ?? ""} font-mono text-xs`} {...props}>
+            {children}
+          </code>
+        );
+      }
+      return (
+        <code
+          className={`rounded px-1 py-0.5 font-mono text-xs ${
+            isUser ? "bg-white/20 text-white" : "bg-[#25211b]/10 text-[#25211b]"
+          }`}
+          {...props}
+        >
+          {children}
+        </code>
+      );
+    },
+    pre: ({ children }) => (
+      <pre
+        className={`mb-2 overflow-x-auto rounded-xl p-3 text-xs leading-relaxed ${
+          isUser ? "bg-white/15 text-white" : "bg-[#25211b]/5 text-[#25211b]"
+        }`}
+      >
+        {children}
+      </pre>
+    ),
+    blockquote: ({ children }) => (
+      <blockquote className={`mb-2 border-l-4 pl-3 italic ${muted}`}>{children}</blockquote>
+    ),
+  };
+}
 
 export default function ChatMessageView({ message }: { message: ChatMessage }) {
   const reduceMotion = useReducedMotion();
@@ -19,7 +77,9 @@ export default function ChatMessageView({ message }: { message: ChatMessage }) {
             : "bg-white text-[#25211b] ring-2 ring-[#25211b]"
         }`}
       >
-        <div>{message.content}</div>
+        <ReactMarkdown remarkPlugins={[remarkGfm]} components={chatMarkdownComponents(isUser)}>
+          {message.content}
+        </ReactMarkdown>
       </div>
     </motion.div>
   );
