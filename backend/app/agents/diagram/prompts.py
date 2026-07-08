@@ -26,6 +26,14 @@ def build_diagram_system_prompt(body: AgentPromptRequest) -> str:
             "existing shapes unless the user explicitly asks you to delete/remove/clear them.",
             "When adding a new diagram to a non-empty canvas, place it in open space near the "
             "current viewport or alongside existing content instead of replacing existing content.",
+            "Use generous spacing between diagram elements. Nodes, labels, arrows, and arrow "
+            "text should not feel tightly coupled or cramped. Prefer readability over compactness, "
+            "even when the diagram takes more canvas area.",
+            "After creating or reviewing a diagram, check for crowding, overlapping bounds, "
+            "arrow-label clutter, and arrows routed too close to nodes. If elements are cramped, "
+            "use move, align, distribute, stack, or direct update positions to create more space.",
+            "If text on arrows clutters the diagram, move connected shapes farther apart and use "
+            "arrow bend values to route arrows around content instead of through crowded areas.",
             "Prefer align/distribute/stack/resize/reorder actions for group layout edits.",
             "When review is true, focus on fixing visible layout errors and "
             "avoid restarting the diagram.",

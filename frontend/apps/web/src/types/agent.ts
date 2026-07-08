@@ -139,6 +139,8 @@ export type AgentShapeSummary = {
   w?: number;
   h?: number;
   text?: string;
+  color?: string;
+  bend?: number;
 };
 
 export type AgentHistoryItem = {

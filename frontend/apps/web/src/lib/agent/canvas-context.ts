@@ -57,6 +57,8 @@ export function serializeShapesForAgent(editor: Editor, maxShapes = 60): AgentSh
       y: shape.y,
       ...(typeof props.w === "number" ? { w: props.w } : {}),
       ...(typeof props.h === "number" ? { h: props.h } : {}),
+      ...(typeof props.color === "string" ? { color: props.color } : {}),
+      ...(typeof props.bend === "number" ? { bend: props.bend } : {}),
       ...(text ? { text } : {}),
     };
   });

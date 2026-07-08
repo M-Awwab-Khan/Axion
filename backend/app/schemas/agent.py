@@ -146,6 +146,8 @@ class AgentShapeSummary(BaseModel):
     w: float | None = None
     h: float | None = None
     text: str | None = None
+    color: str | None = None
+    bend: float | None = None
 
 
 class AgentHistoryItem(BaseModel):

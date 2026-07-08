@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from functools import lru_cache
 from typing import Any
 
+from agents.diagram.tool_logger import agent_tool_logger
 from core.logger import logger
 from google.oauth2 import service_account
 from langchain_anthropic import ChatAnthropic
@@ -13,7 +14,7 @@ from langchain_openai import ChatOpenAI
 from schemas.agent import AGENT_TOOLS, AgentPromptRequest, expand_tool_call
 
 DEFAULT_MODEL = "anthropic/claude-opus-4-8"
-MAX_TOKENS = 16000
+MAX_TOKENS = 32000
 LOG_TRUNCATE = 1200
 
 
@@ -40,7 +41,7 @@ def _model_from_env():
             max_output_tokens=MAX_TOKENS,
             credentials=credentials,
             project=os.getenv("GOOGLE_CLOUD_PROJECT"),
-            # thinking_level="high",
+            # thinking_level="",
         )
     raise RuntimeError(f"Unsupported LLM_MODEL provider for LangChain: {model}")
 
@@ -77,7 +78,7 @@ class LangChainActionModel:
             key = _tool_call_key(call)
             if key in emitted_chunk_keys:
                 continue
-            yield from _expand_tool_call(call)
+            yield from _expand_tool_call(call, source="final")
 
 
 def _user_content(body: AgentPromptRequest) -> str | list[dict[str, Any]]:
@@ -110,10 +111,14 @@ def _actions_from_tool_call_chunks(
             continue
 
         emitted_chunk_keys.add(key)
-        yield from expand_tool_call(state["name"], args)
+        name = state["name"]
+        agent_tool_logger.tool_call(source="stream", name=name, args=args)
+        actions = list(expand_tool_call(name, args))
+        agent_tool_logger.expanded_actions(name=name, actions=actions)
+        yield from actions
 
 
-def _expand_tool_call(call: dict) -> Iterator[dict]:
+def _expand_tool_call(call: dict, *, source: str) -> Iterator[dict]:
     name = _tool_call_name(call)
     args = call.get("args") or call.get("arguments")
     if isinstance(args, str):
@@ -124,7 +129,10 @@ def _expand_tool_call(call: dict) -> Iterator[dict]:
             return
     if not name or not isinstance(args, dict):
         return
-    yield from expand_tool_call(name, args)
+    agent_tool_logger.tool_call(source=source, name=name, args=args)
+    actions = list(expand_tool_call(name, args))
+    agent_tool_logger.expanded_actions(name=name, actions=actions)
+    yield from actions
 
 
 def _tool_call_key(call: dict) -> str:
@@ -149,9 +157,13 @@ def _tool_call_args_fragment(call: dict) -> str:
 
 
 def _agent_tools(*, allow_delete: bool) -> list[dict]:
-    tools = AGENT_TOOLS if allow_delete else [
-        tool for tool in AGENT_TOOLS if tool.get("function", {}).get("name") != "delete_shapes"
-    ]
+    tools = (
+        AGENT_TOOLS
+        if allow_delete
+        else [
+            tool for tool in AGENT_TOOLS if tool.get("function", {}).get("name") != "delete_shapes"
+        ]
+    )
     return [
         *tools,
         _tool(
