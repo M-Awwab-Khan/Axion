@@ -43,6 +43,7 @@ export type CreateShapeAction = {
   color?: string;
   fill?: string;
   geo?: AgentGeoKind;
+  bend?: number;
   from_shape_id?: string;
   to_shape_id?: string;
 };
@@ -56,6 +57,7 @@ export type UpdateShapeAction = {
   h?: number;
   text?: string;
   color?: string;
+  bend?: number;
 };
 
 export type MoveShapeAction = {
@@ -184,6 +186,7 @@ export type AgentReviewRequestEvent = {
   event: "review_request";
   data: { reason: string; message: string; viewport?: AgentViewport | null };
 };
+export type AgentReviewDoneEvent = { event: "review_done"; data: { message?: string } };
 export type AgentErrorEvent = { event: "error"; data: { message: string } };
 export type AgentDoneEvent = { event: "done"; data: Record<string, never> };
 
@@ -192,5 +195,6 @@ export type AgentStreamEvent =
   | AgentTodoEvent
   | AgentActionEvent
   | AgentReviewRequestEvent
+  | AgentReviewDoneEvent
   | AgentErrorEvent
   | AgentDoneEvent;

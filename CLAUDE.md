@@ -67,7 +67,7 @@ GEMINI_API_KEY=             # required if LLM_MODEL uses the gemini/ prefix
 
 **JWT token flow** — `lib/api/client.ts` calls `/api/auth/token` (better-auth jwt plugin), caches for 14 min, attaches as `Authorization: Bearer` on all FastAPI requests.
 
-**Diagram agent (`POST /canvases/{id}/agent/prompt`)** — backend-owned LangGraph agent that streams named SSE events. `action` events are applied immediately by the frontend to the live tldraw `Editor`; existing `registerShapePersist` side effects persist resulting shapes. The frontend sends full canvas context on each request: shapes, chat history, viewport, selection, lints, todos, and optional screenshot. Visual self-review is a second internal same-route request with `review: true`, not an in-memory paused graph. The backend never writes blocks directly for agent actions.
+**Diagram agent (`POST /canvases/{id}/agent/prompt`)** — backend-owned LangGraph agent that streams named SSE events. The model uses tool calls; when LangChain exposes streamed `tool_call_chunks`, each complete tool call is applied immediately by the frontend to the live tldraw `Editor`; existing `registerShapePersist` side effects persist resulting shapes. The frontend sends full canvas context on each request: shapes, chat history, viewport, selection, lints, todos, and optional screenshot. Visual self-review uses repeated same-route requests with `review: true` until the model emits `review_done` or stops requesting review. The backend never writes blocks directly for agent actions.
 
 ## Docs
 

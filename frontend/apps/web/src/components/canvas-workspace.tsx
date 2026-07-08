@@ -9,7 +9,6 @@ import type { Editor } from "tldraw";
 import CanvasToolbar from "@/components/canvas/canvas-toolbar";
 import TldrawCanvas from "@/components/canvas/tldraw-canvas";
 import type { ChatMessage } from "@/components/canvas/types";
-import AgentProgress from "@/components/chat/agent-progress";
 import ChatPanel from "@/components/chat/chat-panel";
 import { useDiagramAgent } from "@/hooks/useDiagramAgent";
 import { useSelectionAttachments } from "@/hooks/useSelectionAttachments";
@@ -90,6 +89,9 @@ export default function CanvasWorkspace({ canvasId }: Props) {
       setSaveStatus("idle");
     }
   }, [editor, saveStatus]);
+
+  const activeTodo = agentTodos.find((todo) => todo.status === "in-progress");
+  const loadingText = activeTodo?.text ?? agentStatus ?? null;
 
   const sendMessage = useCallback(async () => {
     const text = input.trim();
@@ -172,7 +174,7 @@ export default function CanvasWorkspace({ canvasId }: Props) {
             attachments={attachments}
             onInputChange={setInput}
             onSend={sendMessage}
-            progress={<AgentProgress status={agentStatus} todos={agentTodos} />}
+            loadingText={loadingText}
           />
         )}
       </AnimatePresence>

@@ -264,6 +264,7 @@ function applyCreate(
           color: asColor(action.color, "black"),
           start: { x: 0, y: 0 },
           end: { x: endPoint.x - startPoint.x, y: endPoint.y - startPoint.y },
+          bend: action.bend ?? 0,
         },
       });
 
@@ -290,6 +291,7 @@ function applyUpdate(
   if (action.h != null) props.h = action.h;
   if (action.text != null) props.richText = toRichText(action.text);
   if (action.color != null && ALLOWED_COLORS.includes(action.color)) props.color = action.color;
+  if (shape.type === "arrow" && action.bend != null) props.bend = action.bend;
 
   editor.updateShape({
     id,

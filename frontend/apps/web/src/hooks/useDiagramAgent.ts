@@ -14,6 +14,8 @@ import type {
   AgentTodoItem,
 } from "@/types/agent";
 
+const MAX_REVIEW_ITERATIONS = 5;
+
 export type DiagramAgentCallbacks = {
   onAssistantMessage: (text: string) => void;
   onTodo: (todo: AgentTodoItem) => void;
@@ -69,7 +71,7 @@ export function useDiagramAgent(editor: Editor | null, canvasId: string): UseDia
         promptHistory: AgentHistoryItem[],
         currentTodos: AgentTodoItem[],
         options: { review?: boolean } = {},
-      ): Promise<void> => {
+      ): Promise<AgentReviewRequestEvent["data"] | null> => {
         const token = await getJwt();
         const body = await buildAgentPromptRequest(
           editor,
@@ -93,6 +95,7 @@ export function useDiagramAgent(editor: Editor | null, canvasId: string): UseDia
         const decoder = new TextDecoder();
         let buffer = "";
         let reviewRequest: AgentReviewRequestEvent["data"] | null = null;
+        let reviewDone = false;
 
         while (true) {
           const { value, done } = await reader.read();
@@ -119,6 +122,9 @@ export function useDiagramAgent(editor: Editor | null, canvasId: string): UseDia
 
             if (action.event === "todo") {
               callbacks.onTodo(action.data);
+              const index = currentTodos.findIndex((todo) => todo.id === action.data.id);
+              if (index === -1) currentTodos.push(action.data);
+              else currentTodos[index] = action.data;
               continue;
             }
 
@@ -128,6 +134,12 @@ export function useDiagramAgent(editor: Editor | null, canvasId: string): UseDia
 
             if (action.event === "review_request") {
               reviewRequest = action.data;
+              continue;
+            }
+
+            if (action.event === "review_done") {
+              reviewDone = true;
+              if (action.data.message) callbacks.onAssistantMessage(action.data.message);
               continue;
             }
 
@@ -150,13 +162,20 @@ export function useDiagramAgent(editor: Editor | null, canvasId: string): UseDia
           }
         }
 
-        if (reviewRequest && !options.review) {
-          await runPrompt(reviewRequest.message, promptHistory, currentTodos, { review: true });
-        }
+        return reviewDone ? null : reviewRequest;
       };
 
       try {
-        await runPrompt(message, history, todos);
+        const currentTodos = [...todos];
+        let reviewRequest = await runPrompt(message, history, currentTodos);
+        let reviewIterations = 0;
+
+        while (reviewRequest && reviewIterations < MAX_REVIEW_ITERATIONS) {
+          reviewIterations += 1;
+          reviewRequest = await runPrompt(reviewRequest.message, history, currentTodos, {
+            review: true,
+          });
+        }
       } catch (err) {
         const message = err instanceof Error ? err.message : "Diagram agent request failed.";
         setLastError(message);

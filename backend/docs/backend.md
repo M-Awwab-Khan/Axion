@@ -66,14 +66,15 @@ Named logger `axion` (`core/logger.py`). `LOG_LEVEL` env var controls level (def
 
 ## Diagram agent (`agents/diagram/*`, `schemas/agent.py`, `routers/agent.py`)
 
-`POST /canvases/{canvas_id}/agent/prompt` — streams named SSE events from a backend-owned LangGraph diagram agent. The frontend sends the current canvas context (`shapes`, `viewport`, `selection`, `lints`, optional `screenshot`, `todos`, and chat `history`) with each request.
+`POST /canvases/{canvas_id}/agent/prompt` — streams named SSE events from a backend-owned LangGraph diagram agent. The model uses tool calls for schema reliability; when LangChain exposes streamed `tool_call_chunks`, the backend forwards each complete validated tool call immediately instead of waiting for the whole diagram. The frontend sends the current canvas context (`shapes`, `viewport`, `selection`, `lints`, optional `screenshot`, `todos`, and chat `history`) with each request.
 
 SSE events:
 
 - `action`: a validated shape or message action; frontend applies shape actions immediately through `applyAgentAction`.
 - `todo`: `{ id, text, status }` update for the agent task list.
 - `status`: short progress text.
-- `review_request`: asks the frontend to capture updated canvas context and call the same endpoint once with `review: true`.
+- `review_request`: asks the frontend to capture updated canvas context and call the same endpoint with `review: true`.
+- `review_done`: tells the frontend to stop the review loop because the model thinks the diagram looks good.
 - `error`: recoverable model/validation error.
 - `done`: stream terminator.
 
@@ -81,7 +82,7 @@ The backend still does not write blocks for agent actions. Shape persistence rem
 
 **Request** (`AgentPromptRequest`): `{ message, shapes, history, todos, viewport, selection, lints, screenshot, review }`. `shapes` is the current canvas state built client-side by the frontend, not queried from the DB. `history` is a trimmed slice of the client's local chat log. `todos`, `viewport`, `selection`, `lints`, and `screenshot` are optional visual/task context. Neither chat history nor todos are persisted server-side.
 
-**Model call** (`agents/diagram/llm.py`): uses LangChain chat models selected by `LLM_MODEL` (`anthropic/...`, `openai/...`, or `gemini/...`) and binds the existing small agent tools. The graph emits validated actions as SSE events and can request one browser-captured visual review pass.
+**Model call** (`agents/diagram/llm.py`): uses LangChain chat models selected by `LLM_MODEL` (`anthropic/...`, `openai/...`, or `gemini/...`) and binds the small action tools plus review/todo control tools. The graph emits each complete validated tool call as an SSE event. Review requests include the browser-captured screenshot when available; the frontend repeats review requests until the model emits `review_done` or stops requesting review.
 
 **Action schema** (`schemas/agent.py`): a Pydantic discriminated union on `action`, mirroring `BlockContent`'s pattern. Single-shape actions: `create` (restricted to `geo`/`arrow`/`text`/`note`), `update`, `move`, `delete`, `message` (conversational reply, no shape mutation). Batch actions operate on `shape_ids: list[str]` at once through tldraw editor built-ins on the frontend. The model-facing tool schema remains split into small tools for provider reliability; `expand_tool_call()` translates tool calls into flat action dicts.
 

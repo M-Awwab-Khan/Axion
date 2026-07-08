@@ -5,7 +5,6 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Sparkles } from "lucide-react";
 
 import type { CanvasAttachment, ChatMessage } from "@/components/canvas/types";
-import type { ReactNode } from "react";
 import ChatComposer from "./chat-composer";
 import ChatMessageView from "./chat-message";
 
@@ -16,8 +15,7 @@ type Props = {
   attachments: CanvasAttachment[];
   onInputChange: (value: string) => void;
   onSend: () => void;
-  /** Optional slot for the pipeline progress strip (rendered under header). */
-  progress?: ReactNode;
+  loadingText?: string | null;
 };
 
 export default function ChatPanel({
@@ -27,7 +25,7 @@ export default function ChatPanel({
   attachments,
   onInputChange,
   onSend,
-  progress,
+  loadingText,
 }: Props) {
   const reduceMotion = useReducedMotion();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -53,24 +51,14 @@ export default function ChatPanel({
           Canvas Assistant
         </span>
       </div>
-
-      {progress}
-
       <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto px-4 py-5">
         {messages.map((msg) => (
           <ChatMessageView key={msg.id} message={msg} />
         ))}
         {sending && (
           <div className="flex justify-start">
-            <div className="flex gap-1 rounded-2xl bg-white px-4 py-3 ring-2 ring-[#25211b]">
-              {[0, 1, 2].map((i) => (
-                <motion.span
-                  key={i}
-                  className="size-2 rounded-full bg-[#7c5cff]"
-                  animate={reduceMotion ? undefined : { opacity: [0.3, 1, 0.3] }}
-                  transition={{ duration: 1, repeat: Infinity, delay: i * 0.2 }}
-                />
-              ))}
+            <div className="max-w-[85%] rounded-2xl bg-white px-4 py-3 text-sm font-bold text-[#7c5cff] ring-2 ring-[#25211b]">
+              {loadingText || "Working..."}
             </div>
           </div>
         )}

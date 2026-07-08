@@ -25,6 +25,7 @@ class CreateShapeAction(BaseModel):
     color: str | None = None
     fill: str | None = None
     geo: AgentGeoKind | None = None
+    bend: float | None = None
     from_shape_id: str | None = None
     to_shape_id: str | None = None
 
@@ -50,6 +51,7 @@ class UpdateShapeAction(BaseModel):
     h: float | None = None
     text: str | None = None
     color: str | None = None
+    bend: float | None = None
 
 
 class MoveShapeAction(BaseModel):
@@ -183,7 +185,7 @@ class AgentPromptRequest(BaseModel):
 
 
 class AgentStreamEvent(BaseModel):
-    event: Literal["action", "todo", "status", "review_request", "error", "done"]
+    event: Literal["action", "todo", "status", "review_request", "review_done", "error", "done"]
     data: dict
 
 
@@ -300,7 +302,8 @@ AGENT_TOOLS: list[dict] = [
         (
             "Create one or more arrows. To connect two existing/just-created shapes, set "
             "from_shape_id/to_shape_id and omit x/y/w/h — the arrow will follow those shapes. "
-            "For a floating arrow with no connection, set x/y (and optionally w/h) instead."
+            "For a floating arrow with no connection, set x/y (and optionally w/h) instead. "
+            "Set bend to curve the arrow around other shapes or show feedback loops."
         ),
         "arrows",
         {
@@ -314,6 +317,13 @@ AGENT_TOOLS: list[dict] = [
                 "y": {"type": "number", "description": "Start point. Only for a floating arrow."},
                 "w": {"type": "number", "description": "End x offset. Only for a floating arrow."},
                 "h": {"type": "number", "description": "End y offset. Only for a floating arrow."},
+                "bend": {
+                    "type": "number",
+                    "description": (
+                        "Arrow curve amount. 0 is straight; +/-40 to +/-160 creates "
+                        "a clear curve."
+                    ),
+                },
                 "text": {"type": "string", "description": "Label text on the arrow."},
                 "color": {"type": "string", "description": "e.g. black, blue, red, green."},
             },
@@ -334,6 +344,10 @@ AGENT_TOOLS: list[dict] = [
                 "h": {"type": "number"},
                 "text": {"type": "string"},
                 "color": {"type": "string"},
+                "bend": {
+                    "type": "number",
+                    "description": "For arrow shapes only. 0 straightens; +/-40 to +/-160 curves.",
+                },
             },
         },
     ),
@@ -497,4 +511,10 @@ def expand_tool_call(name: str, arguments: dict) -> list[dict]:
         return [{"action": name.removesuffix("_shapes"), **arguments}]
     if name == "send_message":
         return [{"action": "message", **arguments}]
+    if name == "request_review":
+        return [{"action": "request_review", **arguments}]
+    if name == "finish_review":
+        return [{"action": "finish_review", **arguments}]
+    if name == "update_todo":
+        return [{"action": "update_todo", **arguments}]
     return []

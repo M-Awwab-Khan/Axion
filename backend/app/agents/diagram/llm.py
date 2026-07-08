@@ -2,7 +2,9 @@ import json
 import os
 from collections.abc import Iterator
 from functools import lru_cache
+from typing import Any
 
+from core.logger import logger
 from google.oauth2 import service_account
 from langchain_anthropic import ChatAnthropic
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
@@ -12,11 +14,7 @@ from schemas.agent import AGENT_TOOLS, AgentPromptRequest, expand_tool_call
 
 DEFAULT_MODEL = "anthropic/claude-opus-4-8"
 MAX_TOKENS = 16000
-
-credentials = service_account.Credentials.from_service_account_file(
-    os.getenv("GOOGLE_APPLICATION_CREDENTIALS"),
-    scopes=["https://www.googleapis.com/auth/cloud-platform"],
-)
+LOG_TRUNCATE = 1200
 
 
 def _model_from_env():
@@ -27,19 +25,29 @@ def _model_from_env():
     if provider == "openai":
         return ChatOpenAI(model=model_name, temperature=0, max_tokens=MAX_TOKENS)
     if provider == "gemini":
+        credentials_path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
+        credentials = (
+            service_account.Credentials.from_service_account_file(
+                credentials_path,
+                scopes=["https://www.googleapis.com/auth/cloud-platform"],
+            )
+            if credentials_path
+            else None
+        )
         return ChatGoogleGenerativeAI(
             model=model_name,
             temperature=0,
             max_output_tokens=MAX_TOKENS,
             credentials=credentials,
             project=os.getenv("GOOGLE_CLOUD_PROJECT"),
+            thinking_level="high",
         )
     raise RuntimeError(f"Unsupported LLM_MODEL provider for LangChain: {model}")
 
 
 class LangChainActionModel:
     def __init__(self) -> None:
-        self.model = _model_from_env().bind_tools(AGENT_TOOLS, tool_choice="required")
+        self.model = _model_from_env().bind_tools(_agent_tools(), tool_choice="required")
 
     def stream_actions(self, *, system_prompt: str, body: AgentPromptRequest) -> Iterator[dict]:
         messages = [SystemMessage(content=system_prompt)]
@@ -50,17 +58,138 @@ class LangChainActionModel:
                 else AIMessage(content=item.text)
             )
             messages.append(message)
-        messages.append(HumanMessage(content=body.message))
 
-        response = self.model.invoke(messages)
-        for call in getattr(response, "tool_calls", []) or []:
-            name = call.get("name")
-            args = call.get("args")
-            if isinstance(args, str):
-                args = json.loads(args)
-            if not name or not isinstance(args, dict):
+        messages.append(HumanMessage(content=_user_content(body)))
+
+        chunk_buffers: dict[str, dict[str, Any]] = {}
+        emitted_chunk_keys: set[str] = set()
+        final_tool_calls: list[dict] = []
+
+        for chunk in self.model.stream(messages):
+            final_tool_calls = getattr(chunk, "tool_calls", None) or final_tool_calls
+            for action in _actions_from_tool_call_chunks(chunk, chunk_buffers, emitted_chunk_keys):
+                yield action
+
+        for call in final_tool_calls:
+            key = _tool_call_key(call)
+            if key in emitted_chunk_keys:
                 continue
-            yield from expand_tool_call(name, args)
+            yield from _expand_tool_call(call)
+
+
+def _user_content(body: AgentPromptRequest) -> str | list[dict[str, Any]]:
+    if not body.screenshot:
+        return body.message
+    return [
+        {"type": "text", "text": body.message},
+        {"type": "image_url", "image_url": {"url": body.screenshot}},
+    ]
+
+
+def _actions_from_tool_call_chunks(
+    chunk: Any,
+    chunk_buffers: dict[str, dict[str, Any]],
+    emitted_chunk_keys: set[str],
+) -> Iterator[dict]:
+    for tool_chunk in getattr(chunk, "tool_call_chunks", None) or []:
+        key = _tool_call_key(tool_chunk)
+        state = chunk_buffers.setdefault(key, {"name": None, "args": ""})
+        name = _tool_call_name(tool_chunk)
+        if name:
+            state["name"] = name
+        state["args"] += _tool_call_args_fragment(tool_chunk)
+
+        if not state["name"] or key in emitted_chunk_keys:
+            continue
+        try:
+            args = json.loads(state["args"])
+        except json.JSONDecodeError:
+            continue
+
+        emitted_chunk_keys.add(key)
+        yield from expand_tool_call(state["name"], args)
+
+
+def _expand_tool_call(call: dict) -> Iterator[dict]:
+    name = _tool_call_name(call)
+    args = call.get("args") or call.get("arguments")
+    if isinstance(args, str):
+        try:
+            args = json.loads(args)
+        except json.JSONDecodeError:
+            logger.warning("Tool call arguments were not JSON: name=%s args=%r", name, args)
+            return
+    if not name or not isinstance(args, dict):
+        return
+    yield from expand_tool_call(name, args)
+
+
+def _tool_call_key(call: dict) -> str:
+    return str(call.get("id") or call.get("index") or call.get("name") or id(call))
+
+
+def _tool_call_name(call: dict) -> str | None:
+    function = call.get("function")
+    function_name = function.get("name") if isinstance(function, dict) else None
+    return call.get("name") or function_name
+
+
+def _tool_call_args_fragment(call: dict) -> str:
+    function = call.get("function")
+    function_args = function.get("arguments") if isinstance(function, dict) else None
+    args = call.get("args") or call.get("arguments") or function_args
+    if isinstance(args, str):
+        return args
+    if isinstance(args, dict):
+        return json.dumps(args)
+    return ""
+
+
+def _agent_tools() -> list[dict]:
+    return [
+        *AGENT_TOOLS,
+        _tool(
+            "request_review",
+            "Ask the frontend to capture the updated canvas and send another review request.",
+            {
+                "type": "object",
+                "properties": {
+                    "reason": {"type": "string"},
+                    "message": {"type": "string"},
+                },
+            },
+        ),
+        _tool(
+            "finish_review",
+            "Stop the review loop because the diagram looks good.",
+            {
+                "type": "object",
+                "properties": {
+                    "message": {"type": "string"},
+                },
+            },
+        ),
+        _tool(
+            "update_todo",
+            "Update the currently executing todo shown in the chat loading bubble.",
+            {
+                "type": "object",
+                "required": ["id", "text", "status"],
+                "properties": {
+                    "id": {"type": "string"},
+                    "text": {"type": "string"},
+                    "status": {"type": "string", "enum": ["todo", "in-progress", "done"]},
+                },
+            },
+        ),
+    ]
+
+
+def _tool(name: str, description: str, parameters: dict) -> dict:
+    return {
+        "type": "function",
+        "function": {"name": name, "description": description, "parameters": parameters},
+    }
 
 
 @lru_cache(maxsize=1)
