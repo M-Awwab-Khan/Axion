@@ -97,6 +97,10 @@ No `persistenceKey` on `<Tldraw>` — shapes load exclusively from backend.
 - Selecting an icon creates an `icon` block at the current viewport center. Agent `create_icons` actions create the same `icon-block` shape type.
 - MVP intentionally excludes official AWS, Azure, and Google Cloud service icons; use generic/open symbols only.
 
+## AI-Generated Structured Blocks
+
+AI-generated quizzes and flashcards are first-class custom blocks, not tldraw-native shapes. The canvas agent emits `block` SSE events and the frontend creates them through the existing block API with `source: "ai_generated"`. The returned `CanvasBlock` is rendered with `blockToShape()` using the same `quiz-block` and `flashcard-set-block` ShapeUtils as manual toolbar creation.
+
 ## Dashboard (`components/dashboard/dashboard.tsx`)
 
 Uses TanStack Query (`useQuery` + three `useMutation`s). `QueryClientProvider` is in `components/providers.tsx`.  

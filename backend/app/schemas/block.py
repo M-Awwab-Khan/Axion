@@ -76,6 +76,16 @@ class TldrawAsset(BaseModel):
     props: dict[str, Any]
 
 
+class TldrawArrowBinding(BaseModel):
+    terminal: Literal["start", "end"]
+    target_block_id: str | None = None
+    target_shape_id: str | None = None
+    normalized_anchor: dict[str, float]
+    is_exact: bool
+    is_precise: bool
+    snap: Literal["none", "edge", "center", "edge-point"]
+
+
 class TldrawShapeContent(BaseModel):
     type: Literal["tldraw_shape"]
     tldraw_type: str
@@ -84,6 +94,7 @@ class TldrawShapeContent(BaseModel):
     opacity: float = 1.0
     is_locked: bool = False
     asset: TldrawAsset | None = None
+    bindings: list[TldrawArrowBinding] | None = None
 
 
 BlockContent = (

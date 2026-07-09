@@ -65,16 +65,17 @@ Diagram agent tool-call debugging can be enabled with `AGENT_TOOL_LOGS=true`. Lo
 
 `IconBlockContent` — `{ type: "icon", icon_id: str, label: str | None, color: str | None, background: str | None }`. Icons are first-class custom blocks rendered from the frontend's built-in open/generic icon catalog. They are not uploaded to Cloudinary.
 
-`TldrawShapeContent` — `{ type: "tldraw_shape", tldraw_type: str, props: dict, rotation: float, opacity: float, is_locked: bool, asset: TldrawAsset | None }`.  
+`TldrawShapeContent` — `{ type: "tldraw_shape", tldraw_type: str, props: dict, rotation: float, opacity: float, is_locked: bool, asset: TldrawAsset | None, bindings: TldrawArrowBinding[] | None }`.  
 `TldrawAsset` — `{ id: str, type: str, props: dict }`. Present only for tldraw `image` / `video` shapes; carries the Cloudinary URL in `props.src` so the asset can be re-registered on restore.
 
-## Diagram agent (`agents/diagram/*`, `schemas/agent.py`, `routers/agent.py`)
+## Canvas agent (`agents/canvas/*`, `agents/diagram/*`, `agents/quiz/*`, `agents/flashcards/*`, `schemas/agent.py`, `routers/agent.py`)
 
-`POST /canvases/{canvas_id}/agent/prompt` — streams named SSE events from a backend-owned LangGraph diagram agent. The model uses tool calls for schema reliability; when LangChain exposes streamed `tool_call_chunks`, the backend forwards each complete validated tool call immediately instead of waiting for the whole diagram. The frontend sends the current canvas context (`shapes`, `viewport`, `selection`, `editable_shape_ids`, `lints`, optional `screenshot`, `todos`, and chat `history`) with each request.
+`POST /canvases/{canvas_id}/agent/prompt` — streams named SSE events from a canvas-wide backend router. The router classifies prompts and delegates to focused agents: diagram prompts use the existing LangGraph diagram agent, quiz prompts stream generated `quiz` blocks, flashcard prompts stream generated `flashcard_set` blocks, and mixed prompts may stream diagram actions followed by generated block events. The frontend sends the current canvas context (`shapes`, `viewport`, `selection`, `editable_shape_ids`, `lints`, optional `screenshot`, `todos`, and chat `history`) with each request.
 
 SSE events:
 
 - `action`: a validated shape or message action; frontend applies shape actions immediately through `applyAgentAction`.
+- `block`: a `BlockCreate` payload for structured learning content. The frontend persists it with `POST /canvases/{id}/blocks`, then renders the returned block with `blockToShape()`.
 - `todo`: `{ id, text, status }` update for the agent task list.
 - `status`: short progress text.
 - `review_request`: asks the frontend to capture updated canvas context and call the same endpoint with `review: true`.
@@ -82,7 +83,7 @@ SSE events:
 - `error`: recoverable model/validation error.
 - `done`: stream terminator.
 
-The backend still does not write blocks for agent actions. Shape persistence remains the responsibility of tldraw editor side effects in `registerShapePersist`.
+The backend still does not write blocks for diagram `action` events. Shape persistence remains the responsibility of tldraw editor side effects in `registerShapePersist`. Structured `block` events are persisted by the frontend through the existing block API.
 
 **Request** (`AgentPromptRequest`): `{ message, shapes, history, todos, viewport, selection, editable_shape_ids, lints, screenshot, review }`. `shapes` is the current canvas state built client-side by the frontend, not queried from the DB. `history` is a trimmed slice of the client's local chat log. `todos`, `viewport`, `selection`, `editable_shape_ids`, `lints`, and `screenshot` are optional visual/task context. Neither chat history nor todos are persisted server-side.
 
@@ -92,4 +93,4 @@ The backend still does not write blocks for agent actions. Shape persistence rem
 
 **Review scoping and loop guards** — review requests include `editable_shape_ids`, normally the shapes touched by the current agent run. In review mode the backend drops edits outside that scope. The graph also drops duplicate actions and no-op updates/moves against the request's canvas snapshot; after a consecutive dropped-action streak it stops the stream and emits `review_done` instead of letting repeated model tool calls continue indefinitely.
 
-**No direct block-writing code** — the endpoint never touches `BlockService`/the DB. The frontend applies each streamed action directly to the live tldraw `Editor` (`lib/agent/apply-agent-action.ts`), and the pre-existing `registerShapePersist` side-effect handlers (see `docs/canvas.md`) pick up the resulting `editor.createShape`/`updateShape`/`deleteShape` calls. Native tldraw shapes persist as `tldraw_shape` blocks. Agent-created icons persist as first-class `icon` blocks through the custom `icon-block` shape path.
+**No direct backend block-writing code** — the endpoint never touches `BlockService`/the DB. The frontend applies each streamed diagram action directly to the live tldraw `Editor` (`lib/agent/apply-agent-action.ts`), and the pre-existing `registerShapePersist` side-effect handlers (see `docs/canvas.md`) pick up the resulting `editor.createShape`/`updateShape`/`deleteShape` calls. Native tldraw shapes persist as `tldraw_shape` blocks. Agent-created icons persist as first-class `icon` blocks through the custom `icon-block` shape path. Quiz and flashcard agents emit `block` events whose payloads match the existing `BlockCreate` schema; the frontend persists those with the block REST API and then creates the returned shape.

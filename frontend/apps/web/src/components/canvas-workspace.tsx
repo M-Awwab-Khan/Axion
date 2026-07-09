@@ -10,7 +10,7 @@ import CanvasToolbar from "@/components/canvas/canvas-toolbar";
 import TldrawCanvas from "@/components/canvas/tldraw-canvas";
 import type { ChatMessage } from "@/components/canvas/types";
 import ChatPanel from "@/components/chat/chat-panel";
-import { useDiagramAgent } from "@/hooks/useDiagramAgent";
+import { useCanvasAgent } from "@/hooks/useCanvasAgent";
 import { useSelectionAttachments } from "@/hooks/useSelectionAttachments";
 import {
   blockShapeId,
@@ -26,7 +26,7 @@ const WELCOME: ChatMessage = {
   id: "welcome",
   role: "assistant",
   content:
-    "Hey! This is your learning canvas. Add text/notes, drop files, or ask me to generate diagrams.",
+    "Hey! This is your learning canvas. Add text/notes, drop files, or ask me to generate diagrams, quizzes, and flashcards.",
 };
 
 /** How many prior turns to send as follow-up context (e.g. "make them bigger"). */
@@ -45,7 +45,7 @@ export default function CanvasWorkspace({ canvasId }: Props) {
   const loadedRef = useRef(false);
 
   const attachments = useSelectionAttachments(editor);
-  const { sendPrompt, sending, lastError } = useDiagramAgent(editor, canvasId);
+  const { sendPrompt, sending, lastError } = useCanvasAgent(editor, canvasId);
 
   const handleEditorReady = useCallback(
     async (ed: Editor) => {

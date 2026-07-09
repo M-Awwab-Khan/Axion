@@ -1,9 +1,8 @@
 import uuid
 from collections.abc import Generator
 
+from agents.canvas.router import CanvasAgentRouter
 from agents.diagram.events import format_sse
-from agents.diagram.graph import DiagramAgent
-from agents.diagram.llm import get_action_model
 from core.auth import CurrentUser, get_current_user
 from core.database import get_db
 from core.logger import logger
@@ -16,12 +15,12 @@ from sqlalchemy.orm import Session
 router = APIRouter(prefix="/canvases/{canvas_id}/agent", tags=["agent"])
 
 
-def get_diagram_agent() -> DiagramAgent:
-    return DiagramAgent(model=get_action_model())
+def get_canvas_agent_router() -> CanvasAgentRouter:
+    return CanvasAgentRouter()
 
 
 def _stream_agent_events(
-    agent: DiagramAgent, body: AgentPromptRequest, canvas_id: uuid.UUID
+    agent: CanvasAgentRouter, body: AgentPromptRequest, canvas_id: uuid.UUID
 ) -> Generator[str, None, None]:
     for event in agent.stream(body):
         logger.info(
@@ -39,7 +38,7 @@ def prompt_agent(
     body: AgentPromptRequest,
     current_user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
-    agent: DiagramAgent = Depends(get_diagram_agent),
+    agent: CanvasAgentRouter = Depends(get_canvas_agent_router),
 ) -> StreamingResponse:
     # Ownership check — raises 404/403 exactly like the REST canvas/block endpoints.
     CanvasService(db).get_canvas(canvas_id, current_user.id)

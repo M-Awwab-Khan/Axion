@@ -6,6 +6,8 @@ import type { Editor, TLShapeId } from "tldraw";
 import { applyAgentAction, sanitizeAgentAction } from "@/lib/agent/apply-agent-action";
 import { buildAgentPromptRequest } from "@/lib/agent/canvas-context";
 import { BACKEND_URL, getJwt } from "@/lib/api/client";
+import { blockToShape } from "@/lib/block-to-shape";
+import { createBlock } from "@/lib/canvas-store";
 import type {
   AgentAction,
   AgentHistoryItem,
@@ -16,18 +18,18 @@ import type {
 
 const MAX_REVIEW_ITERATIONS = 5;
 
-export type DiagramAgentCallbacks = {
+export type CanvasAgentCallbacks = {
   onAssistantMessage: (text: string) => void;
   onTodo: (todo: AgentTodoItem) => void;
   onStatus: (text: string | null) => void;
 };
 
-export type UseDiagramAgentResult = {
+export type UseCanvasAgentResult = {
   sendPrompt: (
     message: string,
     history: AgentHistoryItem[],
     todos: AgentTodoItem[],
-    callbacks: DiagramAgentCallbacks,
+    callbacks: CanvasAgentCallbacks,
   ) => Promise<void>;
   sending: boolean;
   lastError: string | null;
@@ -45,13 +47,11 @@ function parseSseEvent(rawEvent: string): AgentStreamEvent | null {
 }
 
 /**
- * Drives the diagram agent: builds canvas context, POSTs the prompt to the
- * backend, reads the SSE action stream, and applies each action directly to
- * the live tldraw `Editor`. Persistence happens automatically afterwards via
- * `registerShapePersist`'s existing `editor.sideEffects` handlers — this hook
- * never talks to the block REST API itself.
+ * Drives the canvas agent: builds canvas context, POSTs the prompt to the
+ * backend, reads the SSE stream, and applies diagram actions or generated
+ * structured blocks to the live tldraw `Editor`.
  */
-export function useDiagramAgent(editor: Editor | null, canvasId: string): UseDiagramAgentResult {
+export function useCanvasAgent(editor: Editor | null, canvasId: string): UseCanvasAgentResult {
   const [sending, setSending] = useState(false);
   const [lastError, setLastError] = useState<string | null>(null);
 
@@ -60,7 +60,7 @@ export function useDiagramAgent(editor: Editor | null, canvasId: string): UseDia
       message: string,
       history: AgentHistoryItem[],
       todos: AgentTodoItem[],
-      callbacks: DiagramAgentCallbacks,
+      callbacks: CanvasAgentCallbacks,
     ) => {
       if (!editor) return;
       setSending(true);
@@ -144,6 +144,19 @@ export function useDiagramAgent(editor: Editor | null, canvasId: string): UseDia
               continue;
             }
 
+            if (action.event === "block") {
+              try {
+                const block = await createBlock(canvasId, action.data);
+                const shape = blockToShape(block);
+                editor.createShape(shape);
+                editor.select(shape.id as TLShapeId);
+              } catch (err) {
+                console.error("Agent block creation failed:", action.data, err);
+                throw new Error("Failed to create generated canvas block.");
+              }
+              continue;
+            }
+
             if (action.event !== "action") continue;
 
             const agentAction: AgentAction = action.data;
@@ -187,7 +200,7 @@ export function useDiagramAgent(editor: Editor | null, canvasId: string): UseDia
           });
         }
       } catch (err) {
-        const message = err instanceof Error ? err.message : "Diagram agent request failed.";
+        const message = err instanceof Error ? err.message : "Canvas agent request failed.";
         setLastError(message);
       } finally {
         callbacks.onStatus(null);

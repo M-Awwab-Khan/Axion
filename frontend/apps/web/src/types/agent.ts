@@ -1,8 +1,10 @@
 /**
- * Wire types for the diagram agent (`POST /canvases/{id}/agent/prompt`).
+ * Wire types for the canvas agent (`POST /canvases/{id}/agent/prompt`).
  * Mirrors `backend/app/schemas/agent.py` field-for-field — snake_case
  * preserved on purpose, no camelCase transform layer.
  */
+
+import type { CreateBlockInput } from "@/lib/canvas-store";
 
 export type AgentShapeType = "geo" | "arrow" | "text" | "note" | "icon";
 
@@ -191,6 +193,7 @@ export type AgentLint = {
 export type AgentStatusEvent = { event: "status"; data: { text: string } };
 export type AgentTodoEvent = { event: "todo"; data: AgentTodoItem };
 export type AgentActionEvent = { event: "action"; data: AgentAction };
+export type AgentBlockEvent = { event: "block"; data: CreateBlockInput };
 export type AgentReviewRequestEvent = {
   event: "review_request";
   data: { reason: string; message: string; viewport?: AgentViewport | null };
@@ -203,6 +206,7 @@ export type AgentStreamEvent =
   | AgentStatusEvent
   | AgentTodoEvent
   | AgentActionEvent
+  | AgentBlockEvent
   | AgentReviewRequestEvent
   | AgentReviewDoneEvent
   | AgentErrorEvent

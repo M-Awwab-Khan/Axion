@@ -196,7 +196,16 @@ class AgentPromptRequest(BaseModel):
 
 
 class AgentStreamEvent(BaseModel):
-    event: Literal["action", "todo", "status", "review_request", "review_done", "error", "done"]
+    event: Literal[
+        "action",
+        "todo",
+        "status",
+        "review_request",
+        "review_done",
+        "block",
+        "error",
+        "done",
+    ]
     data: dict
 
 
