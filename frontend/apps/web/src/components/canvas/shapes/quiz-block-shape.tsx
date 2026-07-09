@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   BaseBoxShapeUtil,
   HTMLContainer,
@@ -75,52 +76,88 @@ export class QuizBlockShapeUtil extends BaseBoxShapeUtil<any> {
   }
 }
 
-/** Interactive MCQ list; per-question answered state is local only (v1). */
+/** One-question-at-a-time MCQ; answer state is local only (v1). */
 function QuizView({ shape }: { shape: QuizBlockShape }) {
   const { questions, w, h } = shape.props;
+  const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<Record<number, number | null>>({});
+
+  const total = questions.length;
+  const safeIndex = Math.min(index, Math.max(total - 1, 0));
+  const question = questions[safeIndex] ?? {
+    question: "No questions yet.",
+    options: [],
+    correct_index: -1,
+  };
+  const picked = selected[safeIndex];
+  const answered = picked !== undefined && picked !== null;
+
+  const go = (delta: number) => {
+    setIndex((i) => Math.max(0, Math.min(total - 1, i + delta)));
+  };
 
   const stopPropagation = (e: React.PointerEvent) => e.stopPropagation();
 
   return (
     <HTMLContainer
-      className="flex flex-col overflow-y-auto rounded-xl border-2 border-[#25211b] bg-white shadow-[0_4px_0_#25211b]"
+      className="flex flex-col overflow-hidden rounded-xl border-2 border-[#25211b] bg-white shadow-[0_4px_0_#25211b]"
       style={{ width: w, height: h, pointerEvents: "all" }}
     >
-      <div className="bg-[#7c5cff] px-3 py-1.5 text-xs font-bold text-white">
-        Quiz · {questions.length} question{questions.length === 1 ? "" : "s"}
+      <div className="flex items-center justify-between bg-[#7c5cff] px-3 py-1.5 text-xs font-bold text-white">
+        <span>Quiz</span>
+        <span>
+          Question {total ? safeIndex + 1 : 0} of {total}
+        </span>
       </div>
-      <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-3">
-        {questions.map((q, qi) => {
-          const picked = selected[qi];
-          const answered = picked !== undefined && picked !== null;
-          return (
-            <div key={qi} className="flex flex-col gap-1.5">
-              <p className="text-sm font-bold text-[#25211b]">{q.question}</p>
-              {q.options.map((opt, oi) => {
-                const isPicked = picked === oi;
-                const isCorrect = oi === q.correct_index;
-                let cls =
-                  "border-2 border-[#25211b]/20 bg-[#fff7df] text-[#25211b]";
-                if (answered && isCorrect) {
-                  cls = "border-2 border-[#25211b] bg-[#b8f7d4] text-[#25211b]";
-                } else if (answered && isPicked && !isCorrect) {
-                  cls = "border-2 border-[#25211b] bg-[#ffc4df] text-[#25211b]";
-                }
-                return (
-                  <button
-                    key={oi}
-                    onPointerDown={stopPropagation}
-                    onClick={() => setSelected((s) => ({ ...s, [qi]: oi }))}
-                    className={`rounded-lg px-2.5 py-1 text-left text-xs font-semibold ${cls}`}
-                  >
-                    {opt}
-                  </button>
-                );
-              })}
-            </div>
-          );
-        })}
+
+      <div className="flex flex-1 flex-col gap-3 p-3">
+        <p className="text-sm font-bold leading-snug text-[#25211b]">{question.question}</p>
+        <div className="flex flex-1 flex-col gap-1.5">
+          {question.options.map((opt, oi) => {
+            const isPicked = picked === oi;
+            const isCorrect = oi === question.correct_index;
+            let cls = "border-2 border-[#25211b]/20 bg-[#fff7df] text-[#25211b]";
+            if (answered && isCorrect) {
+              cls = "border-2 border-[#25211b] bg-[#b8f7d4] text-[#25211b]";
+            } else if (answered && isPicked && !isCorrect) {
+              cls = "border-2 border-[#25211b] bg-[#ffc4df] text-[#25211b]";
+            }
+            return (
+              <button
+                key={oi}
+                onPointerDown={stopPropagation}
+                onClick={() => setSelected((s) => ({ ...s, [safeIndex]: oi }))}
+                className={`rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold ${cls}`}
+              >
+                {opt}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between border-t-2 border-[#25211b]/10 px-2 py-1.5">
+        <button
+          onPointerDown={stopPropagation}
+          onClick={() => go(-1)}
+          disabled={safeIndex === 0}
+          className="grid size-7 place-items-center rounded-lg text-[#25211b] hover:bg-[#fff7df] disabled:opacity-30"
+          aria-label="Previous question"
+        >
+          <ChevronLeft className="size-4" />
+        </button>
+        <span className="text-[10px] font-semibold uppercase tracking-wide text-[#7a6b5c]">
+          choose an answer
+        </span>
+        <button
+          onPointerDown={stopPropagation}
+          onClick={() => go(1)}
+          disabled={safeIndex >= total - 1}
+          className="grid size-7 place-items-center rounded-lg text-[#25211b] hover:bg-[#fff7df] disabled:opacity-30"
+          aria-label="Next question"
+        >
+          <ChevronRight className="size-4" />
+        </button>
       </div>
     </HTMLContainer>
   );
