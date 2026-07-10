@@ -101,6 +101,8 @@ No `persistenceKey` on `<Tldraw>` — shapes load exclusively from backend.
 
 AI-generated quizzes and flashcards are first-class custom blocks, not tldraw-native shapes. The canvas agent emits `block` SSE events and the frontend creates them through the existing block API with `source: "ai_generated"`. The returned `CanvasBlock` is rendered with `blockToShape()` using the same `quiz-block` and `flashcard-set-block` ShapeUtils as manual toolbar creation.
 
+AI-generated animated videos use the existing `video` block type. The backend creates a placeholder video block immediately, starts an external Manim service, and emits a `video_job` SSE event. The frontend renders the placeholder and polls `GET /video-jobs/{job_id}`; when the final Cloudinary URL arrives through a webhook, the backend patches the block and the frontend updates the existing `video-block` shape.
+
 ## Dashboard (`components/dashboard/dashboard.tsx`)
 
 Uses TanStack Query (`useQuery` + three `useMutation`s). `QueryClientProvider` is in `components/providers.tsx`.  

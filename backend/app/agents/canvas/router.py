@@ -1,3 +1,4 @@
+import uuid
 from collections.abc import Iterator
 
 from agents.canvas.intent import classify_agent_intents
@@ -5,7 +6,9 @@ from agents.diagram.graph import DiagramAgent
 from agents.diagram.llm import get_action_model
 from agents.flashcards.graph import FlashcardAgent
 from agents.quiz.graph import QuizAgent
+from agents.video.graph import VideoAgent
 from schemas.agent import AgentPromptRequest, AgentStreamEvent
+from sqlalchemy.orm import Session
 
 
 def _without_done(events: Iterator[AgentStreamEvent]) -> Iterator[AgentStreamEvent]:
@@ -21,12 +24,21 @@ class CanvasAgentRouter:
         diagram_agent: DiagramAgent | None = None,
         quiz_agent: QuizAgent | None = None,
         flashcard_agent: FlashcardAgent | None = None,
+        video_agent: VideoAgent | None = None,
     ) -> None:
         self.diagram_agent = diagram_agent or DiagramAgent(model=get_action_model())
         self.quiz_agent = quiz_agent or QuizAgent()
         self.flashcard_agent = flashcard_agent or FlashcardAgent()
+        self.video_agent = video_agent or VideoAgent()
 
-    def stream(self, body: AgentPromptRequest) -> Iterator[AgentStreamEvent]:
+    def stream(
+        self,
+        body: AgentPromptRequest,
+        *,
+        canvas_id: uuid.UUID,
+        user_id: str,
+        db: Session,
+    ) -> Iterator[AgentStreamEvent]:
         intents = classify_agent_intents(body.message)
         if intents == ["clarify"]:
             yield AgentStreamEvent(
@@ -48,6 +60,17 @@ class CanvasAgentRouter:
                 block_offset += 1
             elif intent == "flashcard_set":
                 yield from _without_done(self.flashcard_agent.stream(body, offset=block_offset))
+                block_offset += 1
+            elif intent == "video":
+                yield from _without_done(
+                    self.video_agent.stream(
+                        body,
+                        canvas_id=canvas_id,
+                        user_id=user_id,
+                        db=db,
+                        offset=block_offset,
+                    )
+                )
                 block_offset += 1
 
         yield AgentStreamEvent(event="done", data={})

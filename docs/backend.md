@@ -70,12 +70,13 @@ Diagram agent tool-call debugging can be enabled with `AGENT_TOOL_LOGS=true`. Lo
 
 ## Canvas agent (`agents/canvas/*`, `agents/diagram/*`, `agents/quiz/*`, `agents/flashcards/*`, `schemas/agent.py`, `routers/agent.py`)
 
-`POST /canvases/{canvas_id}/agent/prompt` — streams named SSE events from a canvas-wide backend router. The router classifies prompts and delegates to focused agents: diagram prompts use the existing LangGraph diagram agent, quiz prompts stream generated `quiz` blocks, flashcard prompts stream generated `flashcard_set` blocks, and mixed prompts may stream diagram actions followed by generated block events. The frontend sends the current canvas context (`shapes`, `viewport`, `selection`, `editable_shape_ids`, `lints`, optional `screenshot`, `todos`, and chat `history`) with each request.
+`POST /canvases/{canvas_id}/agent/prompt` — streams named SSE events from a canvas-wide backend router. The router classifies prompts and delegates to focused agents: diagram prompts use the existing LangGraph diagram agent, quiz prompts stream generated `quiz` blocks, flashcard prompts stream generated `flashcard_set` blocks, video prompts create a placeholder `video` block plus a `video_generation_jobs` row and start the external Manim service, and mixed prompts may stream diagram actions followed by generated block/job events. The frontend sends the current canvas context (`shapes`, `viewport`, `selection`, `editable_shape_ids`, `lints`, optional `screenshot`, `todos`, and chat `history`) with each request.
 
 SSE events:
 
 - `action`: a validated shape or message action; frontend applies shape actions immediately through `applyAgentAction`.
 - `block`: a `BlockCreate` payload for structured learning content. The frontend persists it with `POST /canvases/{id}/blocks`, then renders the returned block with `blockToShape()`.
+- `video_job`: a backend-created placeholder block and job payload. The frontend renders the block immediately and polls `GET /video-jobs/{job_id}` until completion/failure.
 - `todo`: `{ id, text, status }` update for the agent task list.
 - `status`: short progress text.
 - `review_request`: asks the frontend to capture updated canvas context and call the same endpoint with `review: true`.
@@ -94,3 +95,5 @@ The backend still does not write blocks for diagram `action` events. Shape persi
 **Review scoping and loop guards** — review requests include `editable_shape_ids`, normally the shapes touched by the current agent run. In review mode the backend drops edits outside that scope. The graph also drops duplicate actions and no-op updates/moves against the request's canvas snapshot; after a consecutive dropped-action streak it stops the stream and emits `review_done` instead of letting repeated model tool calls continue indefinitely.
 
 **No direct backend block-writing code** — the endpoint never touches `BlockService`/the DB. The frontend applies each streamed diagram action directly to the live tldraw `Editor` (`lib/agent/apply-agent-action.ts`), and the pre-existing `registerShapePersist` side-effect handlers (see `docs/canvas.md`) pick up the resulting `editor.createShape`/`updateShape`/`deleteShape` calls. Native tldraw shapes persist as `tldraw_shape` blocks. Agent-created icons persist as first-class `icon` blocks through the custom `icon-block` shape path. Quiz and flashcard agents emit `block` events whose payloads match the existing `BlockCreate` schema; the frontend persists those with the block REST API and then creates the returned shape.
+
+**Video jobs** — animated video prompts are delegated to an external Manim FastAPI service configured by `MANIM_SERVICE_URL`. Axion creates a placeholder `video` block and `video_generation_jobs` row, calls Manim `POST /jobs`, and exposes `GET /video-jobs/{job_id}` for polling. Manim sends milestone/final webhooks to `/internal/video-jobs/{job_id}/events` with `X-Axion-Webhook-Secret`; final completion includes a Cloudinary URL and Axion patches the linked block content.

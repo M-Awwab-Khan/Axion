@@ -6,8 +6,10 @@ import type { Editor, TLShapeId } from "tldraw";
 import { applyAgentAction, sanitizeAgentAction } from "@/lib/agent/apply-agent-action";
 import { buildAgentPromptRequest } from "@/lib/agent/canvas-context";
 import { BACKEND_URL, getJwt } from "@/lib/api/client";
-import { blockToShape } from "@/lib/block-to-shape";
+import { getVideoJob, type VideoJob } from "@/lib/api/video-jobs";
+import { blockShapeId, blockToShape } from "@/lib/block-to-shape";
 import { createBlock } from "@/lib/canvas-store";
+import type { CanvasBlock } from "@/types/blocks";
 import type {
   AgentAction,
   AgentHistoryItem,
@@ -17,6 +19,7 @@ import type {
 } from "@/types/agent";
 
 const MAX_REVIEW_ITERATIONS = 5;
+const VIDEO_JOB_POLL_INTERVAL_MS = 2000;
 
 export type CanvasAgentCallbacks = {
   onAssistantMessage: (text: string) => void;
@@ -157,6 +160,14 @@ export function useCanvasAgent(editor: Editor | null, canvasId: string): UseCanv
               continue;
             }
 
+            if (action.event === "video_job") {
+              const shape = blockToShape(action.data.block);
+              editor.createShape(shape);
+              editor.select(shape.id as TLShapeId);
+              void pollVideoJob(editor, action.data.job.id, callbacks);
+              continue;
+            }
+
             if (action.event !== "action") continue;
 
             const agentAction: AgentAction = action.data;
@@ -211,6 +222,71 @@ export function useCanvasAgent(editor: Editor | null, canvasId: string): UseCanv
   );
 
   return { sendPrompt, sending, lastError };
+}
+
+async function pollVideoJob(
+  editor: Editor,
+  jobId: string,
+  callbacks: CanvasAgentCallbacks,
+): Promise<void> {
+  while (true) {
+    await new Promise((resolve) => setTimeout(resolve, VIDEO_JOB_POLL_INTERVAL_MS));
+    let job: VideoJob;
+    try {
+      job = await getVideoJob(jobId);
+    } catch (err) {
+      console.error("Video job poll failed", jobId, err);
+      continue;
+    }
+
+    callbacks.onStatus(job.message ?? `Video generation: ${job.status}`);
+    updateVideoJobPlaceholder(editor, job);
+
+    if (job.status === "completed") {
+      if (job.block) applyBlockToEditor(editor, job.block);
+      callbacks.onStatus(null);
+      callbacks.onAssistantMessage(job.title ? `Video ready: ${job.title}` : "Video ready.");
+      return;
+    }
+
+    if (job.status === "failed") {
+      callbacks.onStatus(null);
+      callbacks.onAssistantMessage(job.error ?? "Video generation failed.");
+      return;
+    }
+  }
+}
+
+function updateVideoJobPlaceholder(editor: Editor, job: VideoJob): void {
+  const id = blockShapeId(job.block_id) as TLShapeId;
+  const shape = editor.getShape(id);
+  if (!shape || (shape.type as string) !== "video-block") return;
+  const label = job.message
+    ? `${job.message}${job.progress ? ` (${Math.round(job.progress)}%)` : ""}`
+    : `Video generation: ${job.status}`;
+  editor.updateShape({
+    id,
+    type: "video-block",
+    props: {
+      title: label,
+    },
+  } as never);
+}
+
+function applyBlockToEditor(editor: Editor, block: CanvasBlock): void {
+  const shape = blockToShape(block);
+  const existing = editor.getShape(shape.id as TLShapeId);
+  if (!existing) {
+    editor.createShape(shape);
+    return;
+  }
+  editor.updateShape({
+    id: shape.id as TLShapeId,
+    type: shape.type,
+    x: shape.x,
+    y: shape.y,
+    props: shape.props,
+  } as never);
 }
 
 function resolveActionId(idMap: Map<string, TLShapeId>, id: string): string {

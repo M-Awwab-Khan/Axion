@@ -1,9 +1,17 @@
 from typing import Literal
 
-CanvasAgentIntent = Literal["diagram", "quiz", "flashcard_set", "clarify"]
+CanvasAgentIntent = Literal["diagram", "quiz", "flashcard_set", "video", "clarify"]
 
 _QUIZ_TERMS = ("quiz", "question", "questions", "mcq", "multiple choice", "test me")
 _FLASHCARD_TERMS = ("flashcard", "flash card", "cards", "memorize", "study cards")
+_VIDEO_TERMS = (
+    "video",
+    "animation",
+    "animated",
+    "narrated video",
+    "manim",
+    "animate",
+)
 _DIAGRAM_TERMS = (
     "diagram",
     "draw",
@@ -33,6 +41,8 @@ _EDIT_TERMS = (
 def classify_agent_intents(message: str) -> list[CanvasAgentIntent]:
     text = message.lower().strip()
     intents: list[CanvasAgentIntent] = []
+    if any(term in text for term in _VIDEO_TERMS):
+        intents.append("video")
     if any(term in text for term in _DIAGRAM_TERMS) or any(term in text for term in _EDIT_TERMS):
         intents.append("diagram")
     if any(term in text for term in _QUIZ_TERMS):

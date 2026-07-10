@@ -40,6 +40,10 @@ CORS_ORIGIN=                # http://localhost:3001
 LOG_LEVEL=                  # DEBUG | INFO (default INFO)
 AGENT_TOOL_LOGS=            # true to log diagram agent tool calls/actions
 AGENT_TOOL_LOG_COLORS=      # false to disable ANSI colors in agent tool logs
+MANIM_SERVICE_URL=          # external Manim service, e.g. http://host.docker.internal:8000
+AXION_BACKEND_PUBLIC_URL=   # URL Manim service can call for webhooks, e.g. http://localhost:8000
+MANIM_WEBHOOK_SECRET=       # shared secret for Manim -> Axion webhook POSTs
+MANIM_SERVICE_START_TIMEOUT= # seconds to wait for Manim /jobs accept response (default 10)
 CLOUDINARY_CLOUD_NAME=      # Cloudinary dashboard
 CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
@@ -71,7 +75,7 @@ GEMINI_API_KEY=             # required if LLM_MODEL uses the gemini/ prefix
 
 **JWT token flow** — `lib/api/client.ts` calls `/api/auth/token` (better-auth jwt plugin), caches for 14 min, attaches as `Authorization: Bearer` on all FastAPI requests.
 
-**Canvas agent (`POST /canvases/{id}/agent/prompt`)** — backend router that delegates diagram work to `agents.diagram`, quiz generation to `agents.quiz`, and flashcard generation to `agents.flashcards`. Do not add quiz/flashcard behavior to the diagram prompt/tools; structured learning content should be emitted as `block` SSE events and persisted through the frontend block API. Diagram work remains a backend-owned LangGraph agent that streams named SSE events. The model uses tool calls; when LangChain exposes streamed `tool_call_chunks`, each complete tool call is applied immediately by the frontend to the live tldraw `Editor`; existing `registerShapePersist` side effects persist resulting shapes. The frontend sends full canvas context on each request: shapes, chat history, viewport, selection, `editable_shape_ids`, lints, todos, and optional screenshot. Visual self-review uses repeated same-route requests with `review: true`; the screenshot is sent when viewport capture succeeds. Review edits are scoped to `editable_shape_ids`, and the backend drops duplicate/no-op actions and stops repeated dropped-action streams. The backend never writes blocks directly for agent actions.
+**Canvas agent (`POST /canvases/{id}/agent/prompt`)** — backend router that delegates diagram work to `agents.diagram`, quiz generation to `agents.quiz`, flashcard generation to `agents.flashcards`, and animated video jobs to an external Manim service through `agents.video`. Do not add quiz/flashcard/video behavior to the diagram prompt/tools; structured learning content should be emitted as `block` SSE events and persisted through the frontend block API. Video prompts create a placeholder `video` block and `video_generation_jobs` row immediately; Manim uploads the final mp4 to Cloudinary and calls `/internal/video-jobs/{id}/events`, then Axion patches the linked video block. Diagram work remains a backend-owned LangGraph agent that streams named SSE events. The model uses tool calls; when LangChain exposes streamed `tool_call_chunks`, each complete tool call is applied immediately by the frontend to the live tldraw `Editor`; existing `registerShapePersist` side effects persist resulting shapes. The frontend sends full canvas context on each request: shapes, chat history, viewport, selection, `editable_shape_ids`, lints, todos, and optional screenshot. Visual self-review uses repeated same-route requests with `review: true`; the screenshot is sent when viewport capture succeeds. Review edits are scoped to `editable_shape_ids`, and the backend drops duplicate/no-op actions and stops repeated dropped-action streams. The backend never writes blocks directly for diagram actions.
 
 ## Docs
 

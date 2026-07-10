@@ -20,9 +20,13 @@ def get_canvas_agent_router() -> CanvasAgentRouter:
 
 
 def _stream_agent_events(
-    agent: CanvasAgentRouter, body: AgentPromptRequest, canvas_id: uuid.UUID
+    agent: CanvasAgentRouter,
+    body: AgentPromptRequest,
+    canvas_id: uuid.UUID,
+    user_id: str,
+    db: Session,
 ) -> Generator[str, None, None]:
-    for event in agent.stream(body):
+    for event in agent.stream(body, canvas_id=canvas_id, user_id=user_id, db=db):
         logger.info(
             "── agent SSE out ── canvas=%s event=%s data=%s",
             canvas_id,
@@ -54,5 +58,6 @@ def prompt_agent(
     )
 
     return StreamingResponse(
-        _stream_agent_events(agent, body, canvas_id), media_type="text/event-stream"
+        _stream_agent_events(agent, body, canvas_id, current_user.id, db),
+        media_type="text/event-stream",
     )

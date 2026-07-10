@@ -73,7 +73,7 @@ function VideoView({ shape }: { shape: VideoBlockShape }) {
       <div className="relative flex-1 bg-black">
         {!video_url || errored ? (
           <div className="grid h-full w-full place-items-center gap-1 px-4 text-center text-xs text-white/70">
-            {errored ? "Video failed to load" : "Rendering animation…"}
+            {errored ? "Video failed to load" : title || "Rendering animation…"}
           </div>
         ) : (
           <video

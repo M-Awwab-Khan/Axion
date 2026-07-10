@@ -139,6 +139,7 @@ export function detectAgentLints(editor: Editor): AgentLint[] {
 export async function captureAgentScreenshot(editor: Editor): Promise<string | undefined> {
   const bounds = editor.getViewportPageBounds();
   const shapes = editor.getCurrentPageShapesSorted().filter((shape) => {
+    if (isUnsafeForScreenshotExport(shape)) return false;
     const shapeBounds = editor.getShapeMaskedPageBounds(shape);
     return shapeBounds ? Box.Collides(bounds, shapeBounds) : false;
   });
@@ -158,6 +159,13 @@ export async function captureAgentScreenshot(editor: Editor): Promise<string | u
     console.warn("Failed to capture agent screenshot", err);
     return undefined;
   }
+}
+
+function isUnsafeForScreenshotExport(shape: TLShape): boolean {
+  // Browser canvas export is blocked once it has drawn cross-origin media.
+  // Video blocks commonly use Cloudinary URLs, so omit them from agent
+  // screenshots instead of letting one video poison all later prompts.
+  return (shape.type as string) === "video-block" || shape.type === "video";
 }
 
 export async function buildAgentPromptRequest(

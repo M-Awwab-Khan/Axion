@@ -203,6 +203,7 @@ class AgentStreamEvent(BaseModel):
         "review_request",
         "review_done",
         "block",
+        "video_job",
         "error",
         "done",
     ]

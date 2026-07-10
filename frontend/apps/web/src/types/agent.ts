@@ -5,6 +5,8 @@
  */
 
 import type { CreateBlockInput } from "@/lib/canvas-store";
+import type { VideoJob } from "@/lib/api/video-jobs";
+import type { CanvasBlock } from "@/types/blocks";
 
 export type AgentShapeType = "geo" | "arrow" | "text" | "note" | "icon";
 
@@ -194,6 +196,10 @@ export type AgentStatusEvent = { event: "status"; data: { text: string } };
 export type AgentTodoEvent = { event: "todo"; data: AgentTodoItem };
 export type AgentActionEvent = { event: "action"; data: AgentAction };
 export type AgentBlockEvent = { event: "block"; data: CreateBlockInput };
+export type AgentVideoJobEvent = {
+  event: "video_job";
+  data: { job: VideoJob; block: CanvasBlock };
+};
 export type AgentReviewRequestEvent = {
   event: "review_request";
   data: { reason: string; message: string; viewport?: AgentViewport | null };
@@ -207,6 +213,7 @@ export type AgentStreamEvent =
   | AgentTodoEvent
   | AgentActionEvent
   | AgentBlockEvent
+  | AgentVideoJobEvent
   | AgentReviewRequestEvent
   | AgentReviewDoneEvent
   | AgentErrorEvent

@@ -5,7 +5,7 @@ from core.logger import logger
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
-from routers import agent_router, canvas_router, item_router, upload_router
+from routers import agent_router, canvas_router, item_router, upload_router, video_jobs_router
 
 app = FastAPI(
     title="Axion API",
@@ -30,6 +30,7 @@ app.include_router(item_router)
 app.include_router(canvas_router)
 app.include_router(upload_router)
 app.include_router(agent_router)
+app.include_router(video_jobs_router)
 logger.info("API routers registered.")
 
 
