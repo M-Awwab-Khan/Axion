@@ -98,7 +98,7 @@ function VisualizerView({ shape }: { shape: VisualizerBlockShape }) {
         <span className="capitalize">{category.replace("_", " ")}</span>
         <span className="truncate font-normal">{title}</span>
       </div>
-      <div className="relative flex-1 bg-[#fff7df]" onPointerDown={(event) => event.stopPropagation()}>
+      <div className="relative flex-1 bg-white]" onPointerDown={(event) => event.stopPropagation()}>
         {validation_status === "fallback" || error ? (
           <div className="grid h-full place-items-center p-6 text-center text-sm text-[#7a6b5c]">This visual could not be generated. Try rephrasing your request.</div>
         ) : !url ? (

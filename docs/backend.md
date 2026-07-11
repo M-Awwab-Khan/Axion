@@ -79,6 +79,11 @@ requests remain with the tldraw diagram agent. `VISUALIZER_ENABLED=true` enables
 the feature; chart and interactive simulation categories are enabled by default,
 while the remaining categories require `VISUALIZER_<CATEGORY>_ENABLED=true`.
 
+All non-edit canvas prompts first use a structured LLM intent classifier. Set
+`CANVAS_INTENT_CLASSIFIER_MODEL` to use a cheap routing model; it otherwise uses
+`VISUALIZER_CLASSIFIER_MODEL` or `LLM_MODEL`. The classifier routes editable
+diagrams, visualizer widgets, quizzes, flashcards, videos, and mixed requests.
+
 `POST /widgets/{widget_id}/document-url` requires the normal canvas JWT and
 returns a five-minute HMAC-signed iframe URL. `GET /widgets/{widget_id}/payload`
 accepts only that signed URL token, verifies user ownership of the visualizer

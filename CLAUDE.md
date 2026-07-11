@@ -55,6 +55,7 @@ ANTHROPIC_API_KEY=          # required if LLM_MODEL uses the anthropic/ prefix
 OPENAI_API_KEY=             # required if LLM_MODEL uses the openai/ prefix
 GEMINI_API_KEY=             # required if LLM_MODEL uses the gemini/ prefix
 VISUALIZER_ENABLED=         # true to enable generated widgets
+CANVAS_INTENT_CLASSIFIER_MODEL= # optional cheap model for all canvas-agent routing
 VISUALIZER_CLASSIFIER_MODEL= # optional cheap classifier model
 VISUALIZER_GENERATOR_MODEL= # optional coding model override
 WIDGET_DOCUMENT_SECRET=     # secret used to issue 5-minute iframe document URLs
