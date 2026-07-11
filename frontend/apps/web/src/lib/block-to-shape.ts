@@ -38,6 +38,15 @@ function contentToProps(
       return { file_url: content.file_url, filename: content.filename, w, h };
     case "diagram":
       return { format: content.format, source_code: content.source_code, w, h };
+    case "visualizer":
+      return {
+        widget_id: content.widget_id,
+        category: content.category,
+        title: content.title,
+        validation_status: content.generation.validation_status,
+        w,
+        h,
+      };
     case "quiz":
       return { questions: content.questions, w, h };
     case "flashcard_set":
@@ -144,6 +153,9 @@ export function shapePropsToContent(
         format: props.format as "mermaid" | "svg",
         source_code: (props.source_code as string) ?? "",
       };
+    case "visualizer-block":
+      // Visualizer HTML is immutable and is never reconstructed from shape props.
+      return null;
     case "quiz-block":
       return { type: "quiz", questions: (props.questions as []) ?? [] };
     case "flashcard-set-block":
@@ -179,6 +191,8 @@ export function blockDisplayName(block: CanvasBlock): string {
       return c.filename || "PDF";
     case "diagram":
       return c.format === "mermaid" ? "Mermaid diagram" : "Diagram";
+    case "visualizer":
+      return `${c.category.replace("_", " ")} · ${c.title}`;
     case "quiz":
       return `Quiz · ${c.questions.length}`;
     case "flashcard_set":

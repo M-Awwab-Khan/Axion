@@ -26,6 +26,7 @@ const CUSTOM_BLOCK_SHAPE_TYPES = new Set([
   "video-block",
   "pdf-block",
   "diagram-block",
+  "visualizer-block",
   "quiz-block",
   "flashcard-set-block",
   "icon-block",

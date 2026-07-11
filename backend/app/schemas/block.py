@@ -36,6 +36,31 @@ class DiagramBlockContent(BaseModel):
     source_code: str
 
 
+VisualizerCategory = Literal[
+    "diagram", "chart", "interactive_sim", "data_viz", "game", "mockup"
+]
+
+
+class VisualizerGeneration(BaseModel):
+    prompt_version: str = "v1"
+    classifier_model: str
+    generator_model: str
+    validation_status: Literal["passed", "fallback"]
+    retry_count: int = 0
+    latency_ms: int = 0
+    failure_reason: str | None = None
+
+
+class VisualizerBlockContent(BaseModel):
+    type: Literal["visualizer"]
+    widget_id: uuid.UUID
+    html: str
+    category: VisualizerCategory
+    title: str
+    accessibility_summary: str
+    generation: VisualizerGeneration
+
+
 class QuizQuestion(BaseModel):
     question: str
     options: list[str]
@@ -103,6 +128,7 @@ BlockContent = (
     | ImageBlockContent
     | VideoBlockContent
     | DiagramBlockContent
+    | VisualizerBlockContent
     | QuizBlockContent
     | FlashcardSetBlockContent
     | EmbedBlockContent
@@ -116,6 +142,7 @@ BlockType = Literal[
     "image",
     "video",
     "diagram",
+    "visualizer",
     "quiz",
     "flashcard_set",
     "embed",

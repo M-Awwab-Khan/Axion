@@ -29,6 +29,9 @@ GOOGLE_OAUTH_CLIENT_ID=
 GOOGLE_OAUTH_CLIENT_SECRET=
 NEXT_PUBLIC_BACKEND_URL=  # http://localhost:8000
 NEXT_PUBLIC_TLDRAW_LICENSE_KEY=
+NEXT_PUBLIC_WIDGET_ORIGIN= # http://widgets.localhost:3001
+WIDGET_ORIGIN=             # http://widgets.localhost:3001
+WIDGET_PARENT_ORIGIN=      # http://localhost:3001
 ```
 
 **`backend/.env`**
@@ -51,7 +54,18 @@ LLM_MODEL=                  # litellm model string, e.g. "anthropic/claude-opus-
 ANTHROPIC_API_KEY=          # required if LLM_MODEL uses the anthropic/ prefix
 OPENAI_API_KEY=             # required if LLM_MODEL uses the openai/ prefix
 GEMINI_API_KEY=             # required if LLM_MODEL uses the gemini/ prefix
+VISUALIZER_ENABLED=         # true to enable generated widgets
+VISUALIZER_CLASSIFIER_MODEL= # optional cheap classifier model
+VISUALIZER_GENERATOR_MODEL= # optional coding model override
+WIDGET_DOCUMENT_SECRET=     # secret used to issue 5-minute iframe document URLs
 ```
+
+## Local widget origin
+
+Run the web app normally on `http://localhost:3001`. Generated widgets load
+from `http://widgets.localhost:3001`, served by the same Next.js app but on a
+separate browser origin. Modern browsers resolve `*.localhost` automatically;
+if yours does not, add `127.0.0.1 widgets.localhost` to `/etc/hosts`.
 
 ## Critical non-obvious rules
 

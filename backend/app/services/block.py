@@ -48,7 +48,7 @@ class BlockService(BaseService):
             user_id=user_id,
             type=data.type,
             source=data.source,
-            content=data.content.model_dump(),
+            content=data.content.model_dump(mode="json"),
             position_x=data.position.x,
             position_y=data.position.y,
             width=data.size.width,

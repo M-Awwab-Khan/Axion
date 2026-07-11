@@ -7,6 +7,7 @@ from agents.diagram.llm import get_action_model
 from agents.flashcards.graph import FlashcardAgent
 from agents.quiz.graph import QuizAgent
 from agents.video.graph import VideoAgent
+from agents.visualizer.graph import VisualizerAgent
 from schemas.agent import AgentPromptRequest, AgentStreamEvent
 from sqlalchemy.orm import Session
 
@@ -25,11 +26,13 @@ class CanvasAgentRouter:
         quiz_agent: QuizAgent | None = None,
         flashcard_agent: FlashcardAgent | None = None,
         video_agent: VideoAgent | None = None,
+        visualizer_agent: VisualizerAgent | None = None,
     ) -> None:
         self.diagram_agent = diagram_agent or DiagramAgent(model=get_action_model())
         self.quiz_agent = quiz_agent or QuizAgent()
         self.flashcard_agent = flashcard_agent or FlashcardAgent()
         self.video_agent = video_agent or VideoAgent()
+        self.visualizer_agent = visualizer_agent or VisualizerAgent()
 
     def stream(
         self,
@@ -39,7 +42,7 @@ class CanvasAgentRouter:
         user_id: str,
         db: Session,
     ) -> Iterator[AgentStreamEvent]:
-        intents = classify_agent_intents(body.message)
+        intents = classify_agent_intents(body.message, has_selection=bool(body.selection))
         if intents == ["clarify"]:
             yield AgentStreamEvent(
                 event="action",
@@ -71,6 +74,9 @@ class CanvasAgentRouter:
                         offset=block_offset,
                     )
                 )
+                block_offset += 1
+            elif intent == "visualizer":
+                yield from _without_done(self.visualizer_agent.stream(body, offset=block_offset))
                 block_offset += 1
 
         yield AgentStreamEvent(event="done", data={})

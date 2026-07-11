@@ -68,6 +68,24 @@ Diagram agent tool-call debugging can be enabled with `AGENT_TOOL_LOGS=true`. Lo
 `TldrawShapeContent` — `{ type: "tldraw_shape", tldraw_type: str, props: dict, rotation: float, opacity: float, is_locked: bool, asset: TldrawAsset | None, bindings: TldrawArrowBinding[] | None }`.  
 `TldrawAsset` — `{ id: str, type: str, props: dict }`. Present only for tldraw `image` / `video` shapes; carries the Cloudinary URL in `props.src` so the asset can be re-registered on restore.
 
+`VisualizerBlockContent` — `{ type: "visualizer", widget_id, html, category, title, accessibility_summary, generation }`. `html` is a validated fragment only. `generation` records prompt version, models, validation outcome, retry count, latency, and an optional failure reason.
+
+## Visualizer agent
+
+The visualizer agent classifies non-edit visual requests, retrieves no more than
+two checksum-verified approved examples, generates an HTML fragment, and applies
+deterministic lint before emitting a normal `block` SSE event. Editable diagram
+requests remain with the tldraw diagram agent. `VISUALIZER_ENABLED=true` enables
+the feature; chart and interactive simulation categories are enabled by default,
+while the remaining categories require `VISUALIZER_<CATEGORY>_ENABLED=true`.
+
+`POST /widgets/{widget_id}/document-url` requires the normal canvas JWT and
+returns a five-minute HMAC-signed iframe URL. `GET /widgets/{widget_id}/payload`
+accepts only that signed URL token, verifies user ownership of the visualizer
+block, and returns the stored fragment to the widget-origin Next.js route. The
+route owns the document shell, CSP, design tokens, and referrer policy; it never
+renders a generated document wrapper from storage.
+
 ## Canvas agent (`agents/canvas/*`, `agents/diagram/*`, `agents/quiz/*`, `agents/flashcards/*`, `schemas/agent.py`, `routers/agent.py`)
 
 `POST /canvases/{canvas_id}/agent/prompt` — streams named SSE events from a canvas-wide backend router. The router classifies prompts and delegates to focused agents: diagram prompts use the existing LangGraph diagram agent, quiz prompts stream generated `quiz` blocks, flashcard prompts stream generated `flashcard_set` blocks, video prompts create a placeholder `video` block plus a `video_generation_jobs` row and start the external Manim service, and mixed prompts may stream diagram actions followed by generated block/job events. The frontend sends the current canvas context (`shapes`, `viewport`, `selection`, `editable_shape_ids`, `lints`, optional `screenshot`, `todos`, and chat `history`) with each request.

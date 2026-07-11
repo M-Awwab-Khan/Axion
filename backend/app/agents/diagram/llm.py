@@ -18,13 +18,13 @@ MAX_TOKENS = 32000
 LOG_TRUNCATE = 1200
 
 
-def _model_from_env():
-    model = os.getenv("LLM_MODEL", DEFAULT_MODEL)
+def _model_from_env(model_value: str | None = None, temperature: float = 0):
+    model = model_value or os.getenv("LLM_MODEL", DEFAULT_MODEL)
     provider, _, model_name = model.partition("/")
     if provider == "anthropic":
-        return ChatAnthropic(model=model_name, temperature=0, max_tokens=MAX_TOKENS)
+        return ChatAnthropic(model=model_name, temperature=temperature, max_tokens=MAX_TOKENS)
     if provider == "openai":
-        return ChatOpenAI(model=model_name, temperature=0, max_tokens=MAX_TOKENS)
+        return ChatOpenAI(model=model_name, temperature=temperature, max_tokens=MAX_TOKENS)
     if provider == "gemini":
         credentials_path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
         credentials = (
@@ -37,7 +37,7 @@ def _model_from_env():
         )
         return ChatGoogleGenerativeAI(
             model=model_name,
-            temperature=0,
+            temperature=temperature,
             max_output_tokens=MAX_TOKENS,
             credentials=credentials,
             project=os.getenv("GOOGLE_CLOUD_PROJECT"),

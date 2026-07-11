@@ -4,7 +4,7 @@
 
 ```
 BlockType = "text" | "pdf" | "image" | "video" | "diagram"
-          | "quiz" | "flashcard_set" | "embed" | "icon" | "tldraw_shape"
+          | "visualizer" | "quiz" | "flashcard_set" | "embed" | "icon" | "tldraw_shape"
 ```
 
 `IconBlockContent` — `{ type: "icon", icon_id, label?, color?, background? }`. Built-in icons render from the local open/generic Lucide catalog and do not use Cloudinary assets.
@@ -22,6 +22,7 @@ BlockType = "text" | "pdf" | "image" | "video" | "diagram"
 | `video` | `video-block` | `video-block-shape.tsx` |
 | `pdf` | `pdf-block` | `pdf-block-shape.tsx` |
 | `diagram` | `diagram-block` | `diagram-block-shape.tsx` |
+| `visualizer` | `visualizer-block` | `visualizer-block-shape.tsx` |
 | `quiz` | `quiz-block` | `quiz-block-shape.tsx` |
 | `flashcard_set` | `flashcard-set-block` | `flashcard-set-block-shape.tsx` |
 | `embed` | `embed` | tldraw built-in |
@@ -100,6 +101,13 @@ No `persistenceKey` on `<Tldraw>` — shapes load exclusively from backend.
 ## AI-Generated Structured Blocks
 
 AI-generated quizzes and flashcards are first-class custom blocks, not tldraw-native shapes. The canvas agent emits `block` SSE events and the frontend creates them through the existing block API with `source: "ai_generated"`. The returned `CanvasBlock` is rendered with `blockToShape()` using the same `quiz-block` and `flashcard-set-block` ShapeUtils as manual toolbar creation.
+
+Visualizer blocks persist an immutable validated HTML fragment plus its category,
+accessibility summary, generation metadata, and a stable `widget_id`. The canvas
+never injects this HTML directly: `visualizer-block` requests a short-lived,
+signed document URL and renders it only in a sandboxed cross-origin iframe.
+Moving and resizing use normal block persistence; editing a visualizer means
+regenerating the artifact, not modifying its internal SVG or HTML.
 
 AI-generated animated videos use the existing `video` block type. The backend creates a placeholder video block immediately, starts an external Manim service, and emits a `video_job` SSE event. The frontend renders the placeholder and polls `GET /video-jobs/{job_id}`; when the final Cloudinary URL arrives through a webhook, the backend patches the block and the frontend updates the existing `video-block` shape.
 

@@ -15,6 +15,7 @@ export type BlockType =
   | "image"
   | "video"
   | "diagram"
+  | "visualizer"
   | "quiz"
   | "flashcard_set"
   | "embed"
@@ -64,6 +65,34 @@ export interface DiagramBlockContent extends BaseBlockContent {
   format: "mermaid" | "svg";
   /** Mermaid syntax (format === "mermaid") or raw SVG markup (format === "svg"). */
   source_code: string;
+}
+
+export type VisualizerCategory =
+  | "diagram"
+  | "chart"
+  | "interactive_sim"
+  | "data_viz"
+  | "game"
+  | "mockup";
+
+export interface VisualizerGeneration {
+  prompt_version: string;
+  classifier_model: string;
+  generator_model: string;
+  validation_status: "passed" | "fallback";
+  retry_count: number;
+  latency_ms: number;
+  failure_reason?: string;
+}
+
+export interface VisualizerBlockContent extends BaseBlockContent {
+  type: "visualizer";
+  widget_id: string;
+  html: string;
+  category: VisualizerCategory;
+  title: string;
+  accessibility_summary: string;
+  generation: VisualizerGeneration;
 }
 
 export interface QuizQuestion {
@@ -137,6 +166,7 @@ export type BlockContent =
   | ImageBlockContent
   | VideoBlockContent
   | DiagramBlockContent
+  | VisualizerBlockContent
   | QuizBlockContent
   | FlashcardSetBlockContent
   | EmbedBlockContent

@@ -10,6 +10,7 @@ import { PdfBlockShapeUtil } from "./pdf-block-shape";
 import { QuizBlockShapeUtil } from "./quiz-block-shape";
 import { TextBlockShapeUtil } from "./text-block-shape";
 import { VideoBlockShapeUtil } from "./video-block-shape";
+import { VisualizerBlockShapeUtil } from "./visualizer-block-shape";
 
 /**
  * All custom content-block shape utils, registered with the `<Tldraw>` engine.
@@ -21,6 +22,7 @@ export const customShapeUtils = [
   VideoBlockShapeUtil,
   PdfBlockShapeUtil,
   DiagramBlockShapeUtil,
+  VisualizerBlockShapeUtil,
   QuizBlockShapeUtil,
   FlashcardSetBlockShapeUtil,
   IconBlockShapeUtil,
@@ -33,6 +35,7 @@ export const BLOCK_TYPE_TO_SHAPE_TYPE: Record<BlockType, string> = {
   video: "video-block",
   pdf: "pdf-block",
   diagram: "diagram-block",
+  visualizer: "visualizer-block",
   quiz: "quiz-block",
   flashcard_set: "flashcard-set-block",
   // tldraw built-ins — no custom ShapeUtil needed
