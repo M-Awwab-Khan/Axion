@@ -2,6 +2,7 @@ import uuid
 from collections.abc import Iterator
 
 from agents.canvas.intent import classify_agent_intents
+from agents.chat.graph import ChatAgent
 from agents.diagram.graph import DiagramAgent
 from agents.diagram.llm import get_action_model
 from agents.flashcards.graph import FlashcardAgent
@@ -27,12 +28,14 @@ class CanvasAgentRouter:
         flashcard_agent: FlashcardAgent | None = None,
         video_agent: VideoAgent | None = None,
         visualizer_agent: VisualizerAgent | None = None,
+        chat_agent: ChatAgent | None = None,
     ) -> None:
         self.diagram_agent = diagram_agent or DiagramAgent(model=get_action_model())
         self.quiz_agent = quiz_agent or QuizAgent()
         self.flashcard_agent = flashcard_agent or FlashcardAgent()
         self.video_agent = video_agent or VideoAgent()
         self.visualizer_agent = visualizer_agent or VisualizerAgent()
+        self.chat_agent = chat_agent or ChatAgent()
 
     def stream(
         self,
@@ -43,17 +46,6 @@ class CanvasAgentRouter:
         db: Session,
     ) -> Iterator[AgentStreamEvent]:
         intents = classify_agent_intents(body.message, has_selection=bool(body.selection))
-        if intents == ["clarify"]:
-            yield AgentStreamEvent(
-                event="action",
-                data={
-                    "action": "message",
-                    "text": "Do you want a quiz, flashcards, or a visual diagram for this topic?",
-                },
-            )
-            yield AgentStreamEvent(event="done", data={})
-            return
-
         block_offset = 0
         for intent in intents:
             if intent == "diagram":
@@ -78,5 +70,7 @@ class CanvasAgentRouter:
             elif intent == "visualizer":
                 yield from _without_done(self.visualizer_agent.stream(body, offset=block_offset))
                 block_offset += 1
+            elif intent in {"chat", "clarify"}:
+                yield from _without_done(self.chat_agent.stream(body))
 
         yield AgentStreamEvent(event="done", data={})

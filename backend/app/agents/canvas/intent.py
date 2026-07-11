@@ -8,12 +8,20 @@ from core.logger import logger
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field, field_validator
 
-CanvasAgentIntent = Literal["diagram", "visualizer", "quiz", "flashcard_set", "video", "clarify"]
+CanvasAgentIntent = Literal[
+    "diagram",
+    "visualizer",
+    "quiz",
+    "flashcard_set",
+    "video",
+    "chat",
+    "clarify",
+]
 
 _CLASSIFIER_PROMPT = """You route requests in Axion, a learning canvas with five agents.
 
 Return JSON only: {"intents": ["..."]}. Choose one or more intents only from:
-diagram, visualizer, quiz, flashcard_set, video, clarify.
+diagram, visualizer, quiz, flashcard_set, video, chat, clarify.
 
 Agent contracts:
 - diagram: editable native tldraw shapes. Use for requests to draw or edit flowcharts,
@@ -26,7 +34,10 @@ Agent contracts:
 - quiz: multiple-choice questions that assess the topic.
 - flashcard_set: front/back study cards for recall and memorization.
 - video: a narrated or animated video request.
-- clarify: use only when the user gives no usable subject or desired output.
+- chat: general educational Q/A, explanations, tutoring, definitions, comparisons,
+  worked reasoning, and casual learning conversation that does not explicitly request
+  a canvas artifact.
+- clarify: use only when even a normal chat response needs one focused follow-up.
 
 Routing rules:
 - A request can request multiple outputs, for example "make a chart and quiz" returns
@@ -43,6 +54,9 @@ Routing rules:
   to move or delete existing canvas shapes is diagram.
 - Do not route a generic creation verb to clarify when the requested artifact is clear.
 - Do not infer quiz, flashcards, or video merely because the request is educational.
+- "What is photosynthesis?", "Explain recursion", and "Why does a rainbow form?"
+  are chat. Do not turn a normal explanation request into a visualizer unless the user
+  asks for a chart, simulation, interactive visual, or other artifact.
 """
 
 
