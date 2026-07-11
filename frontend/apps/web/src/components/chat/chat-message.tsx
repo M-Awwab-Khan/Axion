@@ -1,6 +1,8 @@
 import { motion, useReducedMotion } from "framer-motion";
+import rehypeKatex from "rehype-katex";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
 import type { Components } from "react-markdown";
 
 import type { ChatMessage } from "@/components/canvas/types";
@@ -77,7 +79,11 @@ export default function ChatMessageView({ message }: { message: ChatMessage }) {
             : "bg-white text-[#25211b] ring-2 ring-[#25211b]"
         }`}
       >
-        <ReactMarkdown remarkPlugins={[remarkGfm]} components={chatMarkdownComponents(isUser)}>
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm, remarkMath]}
+          rehypePlugins={[rehypeKatex]}
+          components={chatMarkdownComponents(isUser)}
+        >
           {message.content}
         </ReactMarkdown>
       </div>
