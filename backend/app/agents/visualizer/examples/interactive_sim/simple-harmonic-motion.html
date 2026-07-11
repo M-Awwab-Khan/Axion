@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Simple harmonic motion (spring-mass)</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.0/math.min.js"></script>
+  <style>
+    :root {
+      --surface-0: transparent;
+      --surface-1: #f5f5f3;
+      --surface-2: #ffffff;
+      --text-primary: #1e1e1c;
+      --text-secondary: #6b6b66;
+      --text-muted: #9c9c96;
+      --border: #e3e3df;
+      --border-strong: #c4c4be;
+      --border-accent: #2a78d6;
+      --bg-accent: #e8f1fb;
+      --text-accent: #2a78d6;
+      --bg-danger: #fceaea;
+      --text-danger: #d03b3b;
+      --bg-success: #e6f7e6;
+      --text-success: #0ca30c;
+      --bg-warning: #fff6e0;
+      --text-warning: #c98500;
+      --radius: 8px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface-0: transparent;
+        --surface-1: #2a2a28;
+        --surface-2: #323230;
+        --text-primary: #f0efec;
+        --text-secondary: #a8a8a2;
+        --text-muted: #7a7a74;
+        --border: #3f3f3c;
+        --border-strong: #555552;
+        --border-accent: #3987e5;
+        --bg-accent: #1a2a3d;
+        --text-accent: #3987e5;
+        --bg-danger: #3d2222;
+        --text-danger: #e66767;
+        --bg-success: #1a2e1a;
+        --text-success: #0ca30c;
+        --bg-warning: #3d3520;
+        --text-warning: #c98500;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 1rem;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 1.7;
+      color: var(--text-primary);
+      background: var(--surface-0);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    .widget {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 1rem;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 0;
+    }
+
+    .slider-row label {
+      font-size: 14px;
+      color: var(--text-secondary);
+      min-width: 120px;
+    }
+
+    .slider-row input[type="range"] {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .slider-row .readout {
+      font-size: 14px;
+      font-weight: 500;
+      min-width: 64px;
+      text-align: right;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    button {
+      padding: 8px 16px;
+      border-radius: var(--radius);
+      border: none;
+      background: var(--text-accent);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    button.secondary {
+      background: var(--surface-1);
+      color: var(--text-primary);
+      border: 0.5px solid var(--border);
+    }
+
+    button:focus-visible {
+      outline: 1.5px solid var(--border-accent);
+      outline-offset: 2px;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 1rem;
+    }
+
+    .metric {
+      background: var(--surface-1);
+      border-radius: var(--radius);
+      padding: 1rem;
+    }
+
+    .metric p { margin: 0; }
+
+    .metric .label {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .metric .value {
+      font-size: 22px;
+      font-weight: 500;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      word-break: break-all;
+    }
+
+    .panels {
+      display: grid;
+      grid-template-columns: 1fr 1.3fr;
+      gap: 12px;
+      margin-bottom: 0;
+    }
+
+    .panel {
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      overflow: hidden;
+    }
+
+    .panel-title {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin: 0;
+      padding: 10px 12px 0;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      height: 280px;
+    }
+
+    .canvas-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .caption {
+      margin: 0.75rem 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .hint {
+      margin: 0.5rem 0 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    @media (max-width: 600px) {
+      .metrics {
+        grid-template-columns: 1fr 1fr;
+      }
+      .panels {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="widget">
+    <h2 class="sr-only">Interactive spring-mass simple harmonic motion simulator with adjustable spring constant and mass, live oscillation, and a position versus time plot.</h2>
+
+    <div class="controls">
+      <div class="slider-row">
+        <label for="k">Spring constant k</label>
+        <input id="k" type="range" min="1" max="40" step="0.5" value="12" />
+        <span id="k-out" class="readout">12.0</span>
+      </div>
+      <div class="slider-row">
+        <label for="m">Mass m</label>
+        <input id="m" type="range" min="0.5" max="8" step="0.1" value="2" />
+        <span id="m-out" class="readout">2.0</span>
+      </div>
+      <div class="btn-row">
+        <button type="button" id="btn-play">Pause</button>
+        <button type="button" id="btn-reset" class="secondary">Reset</button>
+      </div>
+    </div>
+
+    <div class="metrics" aria-live="polite">
+      <div class="metric">
+        <p class="label">ω = √(k/m)</p>
+        <p id="m-omega" class="value">—</p>
+      </div>
+      <div class="metric">
+        <p class="label">Period T</p>
+        <p id="m-period" class="value">—</p>
+      </div>
+      <div class="metric">
+        <p class="label">Position x</p>
+        <p id="m-x" class="value">—</p>
+      </div>
+      <div class="metric">
+        <p class="label">Velocity v</p>
+        <p id="m-v" class="value">—</p>
+      </div>
+    </div>
+
+    <div class="panels">
+      <div class="panel">
+        <p class="panel-title">Spring-mass</p>
+        <div class="canvas-wrap">
+          <canvas id="sim" role="img" aria-label="Animated mass on a vertical spring oscillating in simple harmonic motion.">Spring-mass animation</canvas>
+        </div>
+      </div>
+      <div class="panel">
+        <p class="panel-title">Position vs time</p>
+        <div class="canvas-wrap">
+          <canvas id="plot" role="img" aria-label="Live plot of displacement versus time for the oscillating mass.">x(t) plot</canvas>
+        </div>
+      </div>
+    </div>
+
+    <p id="caption" class="caption">Loading…</p>
+    <p class="hint">x(t) = A cos(ω t) · equilibrium at x = 0 · no damping</p>
+  </div>
+
+  <script>
+(function () {
+  const AMP = 1.2; // amplitude (m), fixed so k/m focus the interaction
+  const TRACE_WINDOW = 8; // seconds of history on the plot
+  const EQUILIBRIUM_Y = 0; // displacement coordinate origin
+
+  const kEl = document.getElementById('k');
+  const mEl = document.getElementById('m');
+  const kOut = document.getElementById('k-out');
+  const mOut = document.getElementById('m-out');
+  const btnPlay = document.getElementById('btn-play');
+  const btnReset = document.getElementById('btn-reset');
+  const mOmega = document.getElementById('m-omega');
+  const mPeriod = document.getElementById('m-period');
+  const mX = document.getElementById('m-x');
+  const mV = document.getElementById('m-v');
+  const caption = document.getElementById('caption');
+  const simCanvas = document.getElementById('sim');
+  const plotCanvas = document.getElementById('plot');
+  const simCtx = simCanvas.getContext('2d');
+  const plotCtx = plotCanvas.getContext('2d');
+
+  let playing = true;
+  let simTime = 0; // simulation time (s)
+  let lastFrame = null;
+  let rafId = null;
+  let history = []; // { t, x }
+
+  const COLORS = {
+    light: {
+      spring: '#2a78d6',
+      mass: '#e34948',
+      massStroke: '#ffffff',
+      ceiling: '#6b6b66',
+      eq: 'rgba(128,128,128,0.45)',
+      curve: '#2a78d6',
+      now: '#eda100',
+      axis: '#9c9c96',
+      grid: 'rgba(128,128,128,0.15)',
+      text: '#6b6b66',
+      bg: 'transparent'
+    },
+    dark: {
+      spring: '#3987e5',
+      mass: '#e66767',
+      massStroke: '#1e1e1c',
+      ceiling: '#a8a8a2',
+      eq: 'rgba(128,128,128,0.4)',
+      curve: '#3987e5',
+      now: '#c98500',
+      axis: '#7a7a74',
+      grid: 'rgba(128,128,128,0.22)',
+      text: '#a8a8a2',
+      bg: 'transparent'
+    }
+  };
+
+  function isDark() {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+
+  function palette() {
+    return isDark() ? COLORS.dark : COLORS.light;
+  }
+
+  function formatNum(v) {
+    if (v == null || !Number.isFinite(v)) return 'undefined';
+    if (Math.abs(v) >= 1000 || (Math.abs(v) > 0 && Math.abs(v) < 0.005)) {
+      return v.toExponential(2);
+    }
+    return v.toFixed(2);
+  }
+
+  function getParams() {
+    const k = parseFloat(kEl.value);
+    const m = parseFloat(mEl.value);
+    return { k: k, m: m };
+  }
+
+  function omegaOf(k, m) {
+    if (!(m > 0) || !(k > 0)) return null;
+    try {
+      if (typeof math !== 'undefined') {
+        const w = math.sqrt(math.divide(k, m));
+        return Number.isFinite(w) ? w : null;
+      }
+      const w = Math.sqrt(k / m);
+      return Number.isFinite(w) ? w : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function stateAt(t, omega) {
+    // x = A cos(ωt), v = −A ω sin(ωt), phase 0, start at +A
+    try {
+      let x, v;
+      if (typeof math !== 'undefined') {
+        x = math.multiply(AMP, math.cos(math.multiply(omega, t)));
+        v = math.multiply(-AMP, math.multiply(omega, math.sin(math.multiply(omega, t))));
+      } else {
+        x = AMP * Math.cos(omega * t);
+        v = -AMP * omega * Math.sin(omega * t);
+      }
+      if (!Number.isFinite(x) || !Number.isFinite(v)) return null;
+      return { x: x, v: v };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function layoutCanvas(canvas) {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const w = Math.max(1, Math.floor(rect.width));
+    const h = Math.max(1, Math.floor(rect.height));
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { w: w, h: h, ctx: ctx };
+  }
+
+  function drawSpringMass(x) {
+    const c = palette();
+    const size = layoutCanvas(simCanvas);
+    const ctx = size.ctx;
+    const w = size.w;
+    const h = size.h;
+    ctx.clearRect(0, 0, w, h);
+
+    const cx = w / 2;
+    const top = 28;
+    const massH = 36;
+    const massW = 52;
+    // Map displacement x in [-AMP, AMP] to vertical pixel range
+    const restY = top + 70;
+    const pxPerUnit = 48;
+    const massTop = restY + (-x) * pxPerUnit; // +x up in physics → smaller canvas y? use +x down for hanging spring natural feel
+    // Hanging spring: equilibrium mid-ish; +x = downward extension (standard 1D hanging)
+    // Use x positive downward for visual: massY = restY + x * scale
+    const massY = restY + x * pxPerUnit;
+
+    // Ceiling mount
+    ctx.strokeStyle = c.ceiling;
+    ctx.fillStyle = c.ceiling;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - 40, top);
+    ctx.lineTo(cx + 40, top);
+    ctx.stroke();
+    for (let i = -3; i <= 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(cx + i * 12, top);
+      ctx.lineTo(cx + i * 12 - 8, top - 10);
+      ctx.stroke();
+    }
+
+    // Equilibrium dashed line
+    const eqY = restY;
+    ctx.strokeStyle = c.eq;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(cx - 70, eqY);
+    ctx.lineTo(cx + 70, eqY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = c.text;
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('eq', cx + 74, eqY);
+
+    // Spring coils from ceiling to mass top
+    const springTop = top + 4;
+    const springBot = massY - 2;
+    const coils = 10;
+    const springW = 18;
+    ctx.strokeStyle = c.spring;
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx, springTop);
+    const span = springBot - springTop;
+    for (let i = 0; i <= coils; i++) {
+      const t = i / coils;
+      const yy = springTop + t * span;
+      const xx = cx + (i % 2 === 0 ? -springW : springW);
+      if (i === 0) ctx.lineTo(cx, yy);
+      else ctx.lineTo(xx, yy);
+    }
+    ctx.lineTo(cx, springBot);
+    ctx.stroke();
+
+    // Mass block
+    const mx = cx - massW / 2;
+    const my = massY;
+    roundRect(ctx, mx, my, massW, massH, 6);
+    ctx.fillStyle = c.mass;
+    ctx.fill();
+    ctx.strokeStyle = c.massStroke;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '500 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('m', cx, my + massH / 2);
+
+    // Axis label
+    ctx.fillStyle = c.text;
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('x ↓', cx, h - 14);
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawPlot(omega) {
+    const c = palette();
+    const size = layoutCanvas(plotCanvas);
+    const ctx = size.ctx;
+    const w = size.w;
+    const h = size.h;
+    ctx.clearRect(0, 0, w, h);
+
+    const pad = { top: 16, right: 14, bottom: 28, left: 36 };
+    const pw = w - pad.left - pad.right;
+    const ph = h - pad.top - pad.bottom;
+
+    const tMax = Math.max(simTime, TRACE_WINDOW * 0.25);
+    const t0 = Math.max(0, simTime - TRACE_WINDOW);
+    const t1 = Math.max(t0 + TRACE_WINDOW, simTime);
+    const xMin = -AMP * 1.25;
+    const xMax = AMP * 1.25;
+
+    function tx(t) {
+      return pad.left + ((t - t0) / (t1 - t0)) * pw;
+    }
+    function ty(x) {
+      return pad.top + ((xMax - x) / (xMax - xMin)) * ph;
+    }
+
+    // Grid
+    ctx.strokeStyle = c.grid;
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const yy = pad.top + (ph * i) / 4;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, yy);
+      ctx.lineTo(w - pad.right, yy);
+      ctx.stroke();
+    }
+
+    // Zero line
+    ctx.strokeStyle = c.axis;
+    ctx.beginPath();
+    ctx.moveTo(pad.left, ty(0));
+    ctx.lineTo(w - pad.right, ty(0));
+    ctx.stroke();
+
+    // Axes border
+    ctx.strokeStyle = c.axis;
+    ctx.strokeRect(pad.left, pad.top, pw, ph);
+
+    // Labels
+    ctx.fillStyle = c.text;
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(formatNum(AMP), pad.left - 4, ty(AMP));
+    ctx.fillText('0', pad.left - 4, ty(0));
+    ctx.fillText(formatNum(-AMP), pad.left - 4, ty(-AMP));
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(formatNum(t0) + ' s', pad.left, h - pad.bottom + 6);
+    ctx.fillText(formatNum(t1) + ' s', w - pad.right, h - pad.bottom + 6);
+
+    // Ideal curve samples across window (smooth, independent of frame rate)
+    if (omega != null && omega > 0) {
+      ctx.strokeStyle = c.curve;
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      const samples = 200;
+      for (let i = 0; i <= samples; i++) {
+        const t = t0 + ((t1 - t0) * i) / samples;
+        const st = stateAt(t, omega);
+        if (!st) continue;
+        const px = tx(t);
+        const py = ty(st.x);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+
+    // Current time marker
+    const nowX = tx(simTime);
+    if (nowX >= pad.left && nowX <= w - pad.right) {
+      ctx.strokeStyle = c.now;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(nowX, pad.top);
+      ctx.lineTo(nowX, pad.top + ph);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const st = omega != null ? stateAt(simTime, omega) : null;
+      if (st) {
+        ctx.beginPath();
+        ctx.arc(nowX, ty(st.x), 5, 0, Math.PI * 2);
+        ctx.fillStyle = c.now;
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = isDark() ? '#1e1e1c' : '#ffffff';
+        ctx.stroke();
+      }
+    }
+  }
+
+  function render() {
+    if (typeof math === 'undefined') {
+      caption.textContent = 'Loading math engine…';
+      return;
+    }
+
+    const params = getParams();
+    kOut.textContent = params.k.toFixed(1);
+    mOut.textContent = params.m.toFixed(1);
+
+    const omega = omegaOf(params.k, params.m);
+    let period = null;
+    if (omega != null && omega > 1e-9) {
+      period = typeof math !== 'undefined'
+        ? math.divide(math.multiply(2, math.pi), omega)
+        : (2 * Math.PI) / omega;
+    }
+
+    const st = omega != null ? stateAt(simTime, omega) : null;
+
+    mOmega.textContent = omega == null ? 'undefined' : formatNum(omega);
+    mPeriod.textContent = period == null ? 'undefined' : formatNum(period) + ' s';
+    mX.textContent = st == null ? 'undefined' : formatNum(st.x);
+    mV.textContent = st == null ? 'undefined' : formatNum(st.v);
+
+    drawSpringMass(st ? st.x : 0);
+    drawPlot(omega);
+
+    if (omega == null) {
+      caption.textContent = 'Invalid parameters — k and m must be positive.';
+      return;
+    }
+
+    caption.textContent =
+      (playing ? 'Running' : 'Paused') +
+      ' · ω = ' + formatNum(omega) + ' rad/s' +
+      ' · T = ' + formatNum(period) + ' s' +
+      ' · x = ' + formatNum(st.x) +
+      ' · higher k or lower m → faster oscillation';
+  }
+
+  function tick(ts) {
+    if (lastFrame == null) lastFrame = ts;
+    const dt = Math.min(0.05, (ts - lastFrame) / 1000);
+    lastFrame = ts;
+
+    if (playing) {
+      simTime += dt;
+      // keep history light (plot uses analytic curve, history optional)
+      if (history.length === 0 || simTime - history[history.length - 1].t > 0.05) {
+        const params = getParams();
+        const omega = omegaOf(params.k, params.m);
+        const st = omega != null ? stateAt(simTime, omega) : null;
+        if (st) history.push({ t: simTime, x: st.x });
+        while (history.length && history[0].t < simTime - TRACE_WINDOW - 1) {
+          history.shift();
+        }
+      }
+      render();
+    }
+
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function onParamChange() {
+    // Changing k or m keeps phase continuous in simTime (same clock)
+    render();
+  }
+
+  function togglePlay() {
+    playing = !playing;
+    btnPlay.textContent = playing ? 'Pause' : 'Play';
+    if (playing) lastFrame = null;
+    render();
+  }
+
+  function doReset() {
+    simTime = 0;
+    history = [];
+    lastFrame = null;
+    render();
+  }
+
+  kEl.addEventListener('input', onParamChange);
+  mEl.addEventListener('input', onParamChange);
+  btnPlay.addEventListener('click', togglePlay);
+  btnReset.addEventListener('click', doReset);
+  window.addEventListener('resize', render);
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+
+  // Pause when tab hidden
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      lastFrame = null;
+    }
+  });
+
+  function boot() {
+    if (typeof math === 'undefined') {
+      caption.textContent = 'Loading math engine…';
+      setTimeout(boot, 50);
+      return;
+    }
+    render();
+    rafId = requestAnimationFrame(tick);
+  }
+  boot();
+})();
+  </script>
+</body>
+</html>

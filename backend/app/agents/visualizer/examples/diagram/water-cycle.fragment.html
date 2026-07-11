@@ -1,0 +1,204 @@
+<style>
+* { box-sizing: border-box; }
+
+    
+
+    .widget {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .svg-wrap {
+      width: 100%;
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      overflow: hidden;
+    }
+
+    .svg-wrap svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .caption {
+      margin: 0.75rem 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+</style>
+
+<div class="widget">
+    <div class="svg-wrap" id="svg-host"></div>
+
+    <p class="caption">Continuous movement of water · the four processes label the arrows; nodes show where the water is at each stage.</p>
+  </div>
+
+  <script>
+(function () {
+  "use strict";
+
+  // ---- Cycle definition ----
+  // Nodes = where the water is (physical state). Arrows = the process that
+  // moves it to the next state. The four named processes are the arrow
+  // labels, so nothing is duplicated between nodes and edges.
+  var NODES = [
+    { angle: Math.PI / 2,  name: "Oceans & lakes", desc: "surface water" }, // bottom
+    { angle: 0,            name: "Water vapor",    desc: "gas in air" },     // right
+    { angle: -Math.PI / 2, name: "Clouds",         desc: "condensed droplets" }, // top
+    { angle: Math.PI,      name: "Rain & runoff",  desc: "falling water" }   // left
+  ];
+  // arrow label on the edge NODES[i] -> NODES[(i+1) % N]
+  var ARROW_LABELS = ["evaporation", "condensation", "precipitation", "collection"];
+
+  // ---- Canvas + node geometry ----
+  var VB_W = 720;
+  var VB_H = 500;
+  var CX = 360, CY = 250, R = 160;
+  var BOX_W = 150;
+  var BOX_H = 54;
+  var LABEL_R = R + 30; // arrow labels sit just outside the arc
+
+  // Round to keep unrounded floats off the DOM (design-system hard rule).
+  function round(v) { return Math.round(v * 1000) / 1000; }
+
+  function nodeCenter(node) {
+    return {
+      x: CX + R * Math.cos(node.angle),
+      y: CY + R * Math.sin(node.angle)
+    };
+  }
+
+  // midpoint angle of the arc between two consecutive nodes (short way).
+  // Average the unit vectors and take atan2 so angles that straddle the
+  // ±π boundary (e.g. top at -π/2 and left at π) resolve to the correct
+  // quadrant — a plain arithmetic mean (a+b)/2 lands on the wrong side.
+  function midAngle(a, b) {
+    return Math.atan2(Math.sin(a) + Math.sin(b), Math.cos(a) + Math.cos(b));
+  }
+
+  // Outward-bulging quadratic arc between two node centers, trimmed by `pad`
+  // so the arrowhead sits just outside the target node.
+  function arcPath(from, to, pad) {
+    var dx = to.x - from.x, dy = to.y - from.y;
+    var dist = Math.hypot(dx, dy) || 1;
+    var ux = dx / dist, uy = dy / dist;
+
+    var sx = from.x + ux * pad;
+    var sy = from.y + uy * pad;
+    var ex = to.x - ux * pad;
+    var ey = to.y - uy * pad;
+
+    // control point: midpoint pushed outward (away from center)
+    var mx = (sx + ex) / 2;
+    var my = (sy + ey) / 2;
+    var outLen = R * 0.22;
+    var nLen = Math.hypot(mx - CX, my - CY) || 1;
+    var nx = (mx - CX) / nLen;
+    var ny = (my - CY) / nLen;
+    var ctrlX = mx + nx * outLen;
+    var ctrlY = my + ny * outLen;
+
+    return "M" + round(sx) + "," + round(sy) +
+           " Q" + round(ctrlX) + "," + round(ctrlY) +
+           " " + round(ex) + "," + round(ey);
+  }
+
+  function esc(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  function roundRectPath(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    return (
+      "M" + (x + r) + "," + y +
+      " H" + (x + w - r) +
+      " Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) +
+      " V" + (y + h - r) +
+      " Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) +
+      " H" + (x + r) +
+      " Q" + x + "," + (y + h) + " " + x + "," + (y + h - r) +
+      " V" + (y + r) +
+      " Q" + x + "," + y + " " + (x + r) + "," + y +
+      " Z"
+    );
+  }
+
+  // ---- Build SVG ----
+  var N = NODES.length;
+  var pad = BOX_H / 2 + 4; // clearance so arcs clear the rectangular nodes
+
+  // edges + arrow labels
+  var edgesSvg = "";
+  for (var i = 0; i < N; i++) {
+    var from = nodeCenter(NODES[i]);
+    var to = nodeCenter(NODES[(i + 1) % N]);
+    edgesSvg +=
+      '<path d="' + arcPath(from, to, pad) +
+      '" fill="none" stroke="var(--edge)" stroke-width="1.5" marker-end="url(#arrow)" />';
+
+    // label at arc midpoint, just outside the circle
+    var ma = midAngle(NODES[i].angle, NODES[(i + 1) % N].angle);
+    var lx = round(CX + LABEL_R * Math.cos(ma));
+    var ly = round(CY + LABEL_R * Math.sin(ma));
+    edgesSvg +=
+      '<text x="' + lx + '" y="' + ly +
+      '" text-anchor="middle" dominant-baseline="middle" ' +
+      'fill="var(--text-accent)" font-size="13" font-weight="500" ' +
+      'font-family="system-ui, sans-serif">' + esc(ARROW_LABELS[i]) + "</text>";
+  }
+
+  // nodes
+  var nodesSvg = "";
+  for (var j = 0; j < N; j++) {
+    var c = nodeCenter(NODES[j]);
+    var x = round(c.x - BOX_W / 2);
+    var y = round(c.y - BOX_H / 2);
+    nodesSvg +=
+      '<g>' +
+      '<path d="' + roundRectPath(x, y, BOX_W, BOX_H, 8) +
+      '" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1" />' +
+      '<text x="' + round(c.x) + '" y="' + round(c.y - 7) +
+      '" text-anchor="middle" dominant-baseline="middle" ' +
+      'fill="var(--text-primary)" font-size="13" font-weight="500" ' +
+      'font-family="system-ui, sans-serif">' + esc(NODES[j].name) + "</text>" +
+      '<text x="' + round(c.x) + '" y="' + round(c.y + 11) +
+      '" text-anchor="middle" dominant-baseline="middle" ' +
+      'fill="var(--text-secondary)" font-size="11" ' +
+      'font-family="system-ui, sans-serif">' + esc(NODES[j].desc) + "</text>" +
+      "</g>";
+  }
+
+  // center label
+  var centerSvg =
+    '<text x="' + CX + '" y="' + (CY - 8) +
+    '" text-anchor="middle" dominant-baseline="middle" ' +
+    'fill="var(--text-secondary)" font-size="15" font-weight="500" ' +
+    'font-family="system-ui, sans-serif">water cycle</text>' +
+    '<text x="' + CX + '" y="' + (CY + 12) +
+    '" text-anchor="middle" dominant-baseline="middle" ' +
+    'fill="var(--text-muted)" font-size="11" ' +
+    'font-family="system-ui, sans-serif">continuous loop</text>';
+
+  document.getElementById("svg-host").innerHTML =
+    '<svg role="img" viewBox="0 0 ' + VB_W + " " + VB_H +
+    '" xmlns="http://www.w3.org/2000/svg">' +
+    "" +
+    "<desc>A circular diagram of the water cycle: water moves from oceans and lakes to vapor, to clouds, to rain and runoff, and back, through evaporation, condensation, precipitation, and collection.</desc>" +
+    '<defs>' +
+    '<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" ' +
+    'markerWidth="7" markerHeight="7" orient="auto-start-reverse">' +
+    '<path d="M 0 0 L 10 5 L 0 10 z" fill="var(--text-muted)" />' +
+    "</marker>" +
+    "</defs>" +
+    edgesSvg +
+    centerSvg +
+    nodesSvg +
+    "</svg>";
+})();
+  </script>

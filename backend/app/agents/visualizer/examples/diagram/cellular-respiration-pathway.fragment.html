@@ -1,0 +1,272 @@
+<style>
+* { box-sizing: border-box; }
+
+    
+
+    .widget {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .swatch.round { border-radius: 50%; }
+
+    .swatch.glyco { background: var(--stage-glyco); }
+    .swatch.krebs { background: var(--stage-krebs); }
+    .swatch.etc { background: var(--stage-etc); }
+    .swatch.in { background: var(--io-in); }
+    .swatch.out { background: var(--io-out); }
+
+    .svg-wrap {
+      width: 100%;
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      overflow: hidden;
+    }
+
+    .svg-wrap svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .caption {
+      margin: 0.75rem 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+</style>
+
+<div class="widget">
+    <div class="legend" aria-hidden="true">
+      <div class="legend-item"><span class="swatch glyco"></span><span>Glycolysis</span></div>
+      <div class="legend-item"><span class="swatch krebs"></span><span>Krebs cycle</span></div>
+      <div class="legend-item"><span class="swatch etc"></span><span>Electron transport</span></div>
+      <div class="legend-item"><span class="swatch round in"></span><span>Input</span></div>
+      <div class="legend-item"><span class="swatch round out"></span><span>Output</span></div>
+    </div>
+
+    <div class="svg-wrap" id="svg-host"></div>
+
+    <p class="caption">Aerobic pathway · cytoplasm (glycolysis) → mitochondrial matrix (Krebs) → inner membrane (ETC)</p>
+  </div>
+
+  <script>
+(function () {
+  // Linear pipeline: stages left → right with per-stage inputs/outputs
+  const STAGES = [
+    {
+      id: 'glyco',
+      title: 'Glycolysis',
+      where: 'Cytoplasm',
+      colorVar: 'var(--stage-glyco)',
+      inputs: ['Glucose'],
+      outputs: ['2 pyruvate', '2 ATP (net)', '2 NADH']
+    },
+    {
+      id: 'krebs',
+      title: 'Krebs cycle',
+      where: 'Matrix',
+      colorVar: 'var(--stage-krebs)',
+      inputs: ['2 pyruvate', '→ acetyl-CoA'],
+      outputs: ['6 CO₂', '2 ATP', '8 NADH', '2 FADH₂']
+    },
+    {
+      id: 'etc',
+      title: 'Electron transport',
+      where: 'Inner membrane',
+      colorVar: 'var(--stage-etc)',
+      inputs: ['NADH / FADH₂', 'O₂'],
+      outputs: ['~28–34 ATP', 'H₂O']
+    }
+  ];
+
+  const VB_W = 860;
+  const VB_H = 520;
+  const PAD_X = 36;
+  const STAGE_W = 200;
+  const STAGE_H = 88;
+  const STAGE_Y = 230;
+  const IO_R = 5;
+
+  function esc(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function layout() {
+    const n = STAGES.length;
+    const usable = VB_W - 2 * PAD_X - STAGE_W;
+    const gap = n <= 1 ? 0 : usable / (n - 1);
+
+    return STAGES.map(function (stage, i) {
+      const x = PAD_X + i * gap;
+      const cx = x + STAGE_W / 2;
+      return {
+        stage: stage,
+        x: x,
+        y: STAGE_Y,
+        w: STAGE_W,
+        h: STAGE_H,
+        cx: cx,
+        cy: STAGE_Y + STAGE_H / 2,
+        // Inputs above, outputs below
+        inputs: stage.inputs.map(function (label, j) {
+          const count = stage.inputs.length;
+          const spread = Math.min(STAGE_W - 24, count * 56);
+          const start = cx - spread / 2;
+          const ix = count === 1 ? cx : start + (spread * j) / (count - 1);
+          return { label: label, x: ix, y: STAGE_Y - 78 };
+        }),
+        outputs: stage.outputs.map(function (label, j) {
+          const count = stage.outputs.length;
+          const spread = Math.min(STAGE_W - 8, Math.max(count * 44, 40));
+          const start = cx - spread / 2;
+          const ox = count === 1 ? cx : start + (spread * j) / Math.max(count - 1, 1);
+          return { label: label, x: ox, y: STAGE_Y + STAGE_H + 72 };
+        })
+      };
+    });
+  }
+
+  function roundRectPath(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    return (
+      'M' + (x + r) + ',' + y +
+      ' H' + (x + w - r) +
+      ' Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + r) +
+      ' V' + (y + h - r) +
+      ' Q' + (x + w) + ',' + (y + h) + ' ' + (x + w - r) + ',' + (y + h) +
+      ' H' + (x + r) +
+      ' Q' + x + ',' + (y + h) + ' ' + x + ',' + (y + h - r) +
+      ' V' + (y + r) +
+      ' Q' + x + ',' + y + ' ' + (x + r) + ',' + y +
+      ' Z'
+    );
+  }
+
+  function render() {
+    const cols = layout();
+    let svg = '';
+
+    // Pipeline connectors between stages
+    for (let i = 0; i < cols.length - 1; i++) {
+      const a = cols[i];
+      const b = cols[i + 1];
+      const x1 = a.x + a.w + 4;
+      const x2 = b.x - 4;
+      const y = a.cy;
+      svg +=
+        '<line x1="' + x1 + '" y1="' + y + '" x2="' + x2 + '" y2="' + y +
+        '" stroke="var(--edge)" stroke-width="1.5" marker-end="url(#arrow)" />';
+    }
+
+    // Overall flow label
+    svg +=
+      '<text x="' + (VB_W / 2) + '" y="28" text-anchor="middle" ' +
+      'fill="var(--text-muted)" font-size="12" font-family="system-ui, sans-serif">' +
+      'energy harvest pipeline' +
+      '</text>';
+
+    cols.forEach(function (col) {
+      const s = col.stage;
+
+      // Input nodes (above)
+      col.inputs.forEach(function (io) {
+        svg +=
+          '<line x1="' + io.x + '" y1="' + (io.y + 10) + '" x2="' + col.cx +
+          '" y2="' + col.y + '" stroke="var(--edge)" stroke-width="1.25" />' +
+          '<circle cx="' + io.x + '" cy="' + io.y + '" r="' + IO_R +
+          '" fill="var(--io-in)" />' +
+          '<text x="' + io.x + '" y="' + (io.y - 14) +
+          '" text-anchor="middle" fill="var(--text-primary)" ' +
+          'font-size="12" font-family="system-ui, sans-serif">' +
+          esc(io.label) +
+          '</text>';
+      });
+
+      // Stage box
+      svg +=
+        '<g>' +
+        '<path d="' + roundRectPath(col.x, col.y, col.w, col.h, 10) +
+        '" fill="var(--surface-2)" stroke="' + s.colorVar +
+        '" stroke-width="2" />' +
+        '<text x="' + col.cx + '" y="' + (col.cy - 10) +
+        '" text-anchor="middle" dominant-baseline="middle" ' +
+        'fill="var(--text-primary)" font-size="15" font-weight="500" ' +
+        'font-family="system-ui, sans-serif">' +
+        esc(s.title) +
+        '</text>' +
+        '<text x="' + col.cx + '" y="' + (col.cy + 14) +
+        '" text-anchor="middle" dominant-baseline="middle" ' +
+        'fill="var(--text-secondary)" font-size="12" ' +
+        'font-family="system-ui, sans-serif">' +
+        esc(s.where) +
+        '</text>' +
+        '</g>';
+
+      // Output nodes (below)
+      col.outputs.forEach(function (io) {
+        svg +=
+          '<line x1="' + col.cx + '" y1="' + (col.y + col.h) + '" x2="' + io.x +
+          '" y2="' + (io.y - 10) + '" stroke="var(--edge)" stroke-width="1.25" />' +
+          '<circle cx="' + io.x + '" cy="' + io.y + '" r="' + IO_R +
+          '" fill="var(--io-out)" />' +
+          '<text x="' + io.x + '" y="' + (io.y + 18) +
+          '" text-anchor="middle" fill="var(--text-primary)" ' +
+          'font-size="12" font-family="system-ui, sans-serif">' +
+          esc(io.label) +
+          '</text>';
+      });
+    });
+
+    // Shared product callout: total ATP sense
+    svg +=
+      '<text x="' + (VB_W / 2) + '" y="' + (VB_H - 18) +
+      '" text-anchor="middle" fill="var(--text-muted)" font-size="12" ' +
+      'font-family="system-ui, sans-serif">' +
+      '≈ 30–38 ATP per glucose (theoretical yield varies by shuttle)' +
+      '</text>';
+
+    document.getElementById('svg-host').innerHTML =
+      '<svg role="img" viewBox="0 0 ' + VB_W + ' ' + VB_H + '" xmlns="http://www.w3.org/2000/svg">' +
+      '' +
+      '<desc>Left-to-right pipeline of glycolysis, Krebs cycle, and the electron transport chain, with inputs and outputs labeled at each stage including glucose, ATP, carbon dioxide, and oxygen.</desc>' +
+      '<defs>' +
+      '<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" ' +
+      'markerWidth="7" markerHeight="7" orient="auto-start-reverse">' +
+      '<path d="M 0 0 L 10 5 L 0 10 z" fill="var(--text-muted)" />' +
+      '</marker>' +
+      '</defs>' +
+      svg +
+      '</svg>';
+  }
+
+  render();
+})();
+  </script>

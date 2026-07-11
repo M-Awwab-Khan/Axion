@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Class performance overview</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    :root {
+      --surface-0: transparent;
+      --surface-1: #f5f5f3;
+      --surface-2: #ffffff;
+      --text-primary: #1e1e1c;
+      --text-secondary: #6b6b66;
+      --text-muted: #9c9c96;
+      --border: #e3e3df;
+      --border-strong: #c4c4be;
+      --border-accent: #2a78d6;
+      --bg-accent: #e8f1fb;
+      --text-accent: #2a78d6;
+      --bg-danger: #fceaea;
+      --text-danger: #d03b3b;
+      --bg-success: #e6f7e6;
+      --text-success: #0ca30c;
+      --bg-warning: #fff6e0;
+      --text-warning: #c98500;
+      --radius: 8px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface-0: transparent;
+        --surface-1: #2a2a28;
+        --surface-2: #323230;
+        --text-primary: #f0efec;
+        --text-secondary: #a8a8a2;
+        --text-muted: #7a7a74;
+        --border: #3f3f3c;
+        --border-strong: #555552;
+        --border-accent: #3987e5;
+        --bg-accent: #1a2a3d;
+        --text-accent: #3987e5;
+        --bg-danger: #3d2222;
+        --text-danger: #e66767;
+        --bg-success: #1a2e1a;
+        --text-success: #0ca30c;
+        --bg-warning: #3d3520;
+        --text-warning: #c98500;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 1rem;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 1.7;
+      color: var(--text-primary);
+      background: var(--surface-0);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    .dashboard {
+      max-width: 800px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .metric {
+      background: var(--surface-1);
+      border-radius: var(--radius);
+      padding: 1rem;
+    }
+
+    .metric.highlight {
+      border: 2px solid var(--border-accent);
+    }
+
+    .metric p { margin: 0; }
+
+    .metric .label {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .metric .value {
+      font-size: 24px;
+      font-weight: 500;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric .sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .charts-row {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .panel {
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      padding: 1rem 1.25rem;
+      min-width: 0;
+    }
+
+    .panel-title {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-primary);
+      margin: 0 0 2px;
+    }
+
+    .panel-sub {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin: 0 0 0.75rem;
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 260px;
+    }
+
+    .footnote {
+      grid-column: 1 / -1;
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 600px) {
+      .dashboard {
+        grid-template-columns: 1fr;
+      }
+      .charts-row {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="dashboard">
+    <h2 class="sr-only">Class performance overview for teachers, with class average score, a histogram of score distribution across 25 students, and a ranked bar chart of average performance by topic area.</h2>
+
+    <div class="metric highlight">
+      <p class="label">Class average</p>
+      <p class="value" id="m-avg">—</p>
+      <p class="sub" id="m-avg-sub">Overall unit score</p>
+    </div>
+    <div class="metric">
+      <p class="label">Median score</p>
+      <p class="value" id="m-med">—</p>
+      <p class="sub">Middle of the class</p>
+    </div>
+    <div class="metric">
+      <p class="label">Students</p>
+      <p class="value" id="m-n">—</p>
+      <p class="sub" id="m-pass">—</p>
+    </div>
+
+    <div class="charts-row">
+      <div class="panel">
+        <p class="panel-title">Score distribution</p>
+        <p class="panel-sub">Histogram · overall scores · 25 students</p>
+        <div class="legend" aria-hidden="true">
+          <div class="legend-item"><span class="swatch" id="swatch-hist"></span><span>Students</span></div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="hist-chart" role="img" aria-label="Histogram of overall student scores across the class.">Score distribution histogram</canvas>
+        </div>
+      </div>
+
+      <div class="panel">
+        <p class="panel-title">Performance by topic</p>
+        <p class="panel-sub">Class average · ranked high to low</p>
+        <div class="legend" aria-hidden="true">
+          <div class="legend-item"><span class="swatch" id="swatch-topic"></span><span>Average score</span></div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="topic-chart" role="img" aria-label="Horizontal bar chart ranking average performance by topic area.">Topic ranking chart</canvas>
+        </div>
+      </div>
+    </div>
+
+    <p class="footnote">Synthetic dataset · 25 students · 5 topics · scores on a 0–100 scale</p>
+  </div>
+
+  <script>
+(function () {
+  // Shared palette mapping for the dashboard
+  const COLORS = {
+    light: {
+      hist: '#2a78d6',   // slot 1
+      topic: '#1baf7a',  // slot 2
+      grid: 'rgba(128,128,128,0.15)',
+      text: '#6b6b66',
+      tooltipBg: '#ffffff',
+      tooltipText: '#1e1e1c'
+    },
+    dark: {
+      hist: '#3987e5',
+      topic: '#199e70',
+      grid: 'rgba(128,128,128,0.22)',
+      text: '#a8a8a2',
+      tooltipBg: '#1e1e1c',
+      tooltipText: '#f0efec'
+    }
+  };
+
+  const TOPICS = [
+    'Fractions',
+    'Algebra',
+    'Geometry',
+    'Statistics',
+    'Word problems'
+  ];
+
+  // Synthetic: 25 students × 5 topic scores (0–100)
+  // Overall score = mean of topics for each student
+  const TOPIC_SCORES = [
+    [88, 72, 81, 90, 68],
+    [76, 65, 70, 82, 58],
+    [92, 88, 85, 94, 80],
+    [61, 55, 64, 70, 48],
+    [84, 79, 76, 88, 71],
+    [70, 62, 68, 75, 55],
+    [95, 91, 89, 96, 86],
+    [58, 50, 55, 63, 42],
+    [81, 74, 78, 85, 69],
+    [73, 68, 71, 80, 60],
+    [67, 58, 62, 72, 51],
+    [89, 83, 86, 91, 77],
+    [54, 48, 52, 60, 40],
+    [78, 71, 74, 83, 65],
+    [86, 80, 82, 89, 74],
+    [63, 57, 60, 69, 49],
+    [91, 87, 84, 93, 82],
+    [72, 66, 69, 78, 59],
+    [80, 75, 77, 86, 70],
+    [69, 61, 66, 74, 54],
+    [94, 90, 88, 95, 85],
+    [57, 49, 54, 62, 44],
+    [83, 77, 79, 87, 72],
+    [75, 70, 73, 81, 63],
+    [66, 59, 63, 71, 52]
+  ];
+
+  function isDark() {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+
+  function palette() {
+    return isDark() ? COLORS.dark : COLORS.light;
+  }
+
+  function formatScore(v) {
+    if (v == null || !Number.isFinite(v)) return '—';
+    return v.toFixed(1);
+  }
+
+  function formatInt(v) {
+    if (v == null || !Number.isFinite(v)) return '—';
+    return String(Math.round(v));
+  }
+
+  function mean(arr) {
+    if (!arr.length) return null;
+    var s = 0;
+    for (var i = 0; i < arr.length; i++) s += arr[i];
+    return s / arr.length;
+  }
+
+  function median(arr) {
+    if (!arr.length) return null;
+    var a = arr.slice().sort(function (x, y) { return x - y; });
+    var m = Math.floor(a.length / 2);
+    if (a.length % 2) return a[m];
+    return (a[m - 1] + a[m]) / 2;
+  }
+
+  // Per-student overall scores
+  const overallScores = TOPIC_SCORES.map(function (row) {
+    return mean(row);
+  });
+
+  // Topic averages, then rank high → low
+  const topicAverages = TOPICS.map(function (name, ti) {
+    var col = TOPIC_SCORES.map(function (row) { return row[ti]; });
+    return { topic: name, avg: mean(col) };
+  }).sort(function (a, b) {
+    return b.avg - a.avg;
+  });
+
+  // Histogram bins: 40–49, 50–59, …, 90–100
+  function buildHistogram(scores) {
+    var edges = [40, 50, 60, 70, 80, 90, 101];
+    var labels = ['40–49', '50–59', '60–69', '70–79', '80–89', '90–100'];
+    var counts = labels.map(function () { return 0; });
+    scores.forEach(function (s) {
+      for (var i = 0; i < labels.length; i++) {
+        if (s >= edges[i] && s < edges[i + 1]) {
+          counts[i] += 1;
+          break;
+        }
+      }
+    });
+    return { labels: labels, counts: counts };
+  }
+
+  const hist = buildHistogram(overallScores);
+  const classAvg = mean(overallScores);
+  const classMed = median(overallScores);
+  const passCount = overallScores.filter(function (s) { return s >= 70; }).length;
+
+  function tooltipDefaults(c) {
+    return {
+      backgroundColor: c.tooltipBg,
+      titleColor: c.tooltipText,
+      bodyColor: c.tooltipText,
+      borderColor: isDark() ? '#3f3f3c' : '#e3e3df',
+      borderWidth: 0.5,
+      padding: 8,
+      cornerRadius: 6,
+      displayColors: false
+    };
+  }
+
+  let histChart = null;
+  let topicChart = null;
+
+  function renderMetrics() {
+    document.getElementById('m-avg').textContent = formatScore(classAvg);
+    document.getElementById('m-avg-sub').textContent =
+      'Mean of ' + overallScores.length + ' overall scores';
+    document.getElementById('m-med').textContent = formatScore(classMed);
+    document.getElementById('m-n').textContent = formatInt(overallScores.length);
+    document.getElementById('m-pass').textContent =
+      formatInt(passCount) + ' at or above 70';
+  }
+
+  function renderHist() {
+    var c = palette();
+    document.getElementById('swatch-hist').style.background = c.hist;
+    var canvas = document.getElementById('hist-chart');
+
+    if (histChart) {
+      histChart.data.datasets[0].backgroundColor = c.hist;
+      histChart.data.datasets[0].borderColor = c.hist;
+      histChart.options.scales.x.ticks.color = c.text;
+      histChart.options.scales.y.ticks.color = c.text;
+      histChart.options.scales.y.grid.color = c.grid;
+      histChart.options.plugins.tooltip = Object.assign(
+        {},
+        tooltipDefaults(c),
+        {
+          callbacks: {
+            label: function (item) {
+              var n = item.parsed.y;
+              return n === 1 ? ' 1 student' : ' ' + n + ' students';
+            }
+          }
+        }
+      );
+      histChart.update('none');
+      return;
+    }
+
+    histChart = new Chart(canvas, {
+      type: 'bar',
+      data: {
+        labels: hist.labels,
+        datasets: [{
+          label: 'Students',
+          data: hist.counts,
+          backgroundColor: c.hist,
+          borderColor: c.hist,
+          borderWidth: 0,
+          maxBarThickness: 24,
+          borderRadius: {
+            topLeft: 4,
+            topRight: 4,
+            bottomLeft: 0,
+            bottomRight: 0
+          },
+          borderSkipped: false,
+          // Continuous bins: no gap between bars for histogram feel
+          categoryPercentage: 1.0,
+          barPercentage: 1.0
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: Object.assign({}, tooltipDefaults(c), {
+            callbacks: {
+              label: function (item) {
+                var n = item.parsed.y;
+                return n === 1 ? ' 1 student' : ' ' + n + ' students';
+              }
+            }
+          })
+        },
+        scales: {
+          x: {
+            ticks: { color: c.text, font: { size: 11 } },
+            grid: { display: false },
+            border: { color: c.grid },
+            title: {
+              display: true,
+              text: 'Score range',
+              color: c.text,
+              font: { size: 11, weight: '400' }
+            }
+          },
+          y: {
+            beginAtZero: true,
+            ticks: {
+              color: c.text,
+              font: { size: 11 },
+              stepSize: 1,
+              precision: 0,
+              callback: function (v) { return Number(v).toFixed(0); }
+            },
+            grid: { color: c.grid, drawTicks: false },
+            border: { color: c.grid },
+            title: {
+              display: true,
+              text: 'Students',
+              color: c.text,
+              font: { size: 11, weight: '400' }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function renderTopics() {
+    var c = palette();
+    document.getElementById('swatch-topic').style.background = c.topic;
+    var canvas = document.getElementById('topic-chart');
+    var labels = topicAverages.map(function (t) { return t.topic; });
+    var values = topicAverages.map(function (t) { return t.avg; });
+
+    if (topicChart) {
+      topicChart.data.datasets[0].backgroundColor = c.topic;
+      topicChart.data.datasets[0].borderColor = c.topic;
+      topicChart.options.scales.x.ticks.color = c.text;
+      topicChart.options.scales.y.ticks.color = c.text;
+      topicChart.options.scales.x.grid.color = c.grid;
+      topicChart.options.plugins.tooltip = Object.assign(
+        {},
+        tooltipDefaults(c),
+        {
+          callbacks: {
+            label: function (item) {
+              return ' Avg ' + formatScore(item.parsed.x);
+            }
+          }
+        }
+      );
+      topicChart.update('none');
+      return;
+    }
+
+    topicChart = new Chart(canvas, {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: 'Average score',
+          data: values,
+          backgroundColor: c.topic,
+          borderColor: c.topic,
+          borderWidth: 0,
+          maxBarThickness: 24,
+          borderRadius: {
+            topLeft: 0,
+            topRight: 4,
+            bottomLeft: 0,
+            bottomRight: 4
+          },
+          borderSkipped: false
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: Object.assign({}, tooltipDefaults(c), {
+            callbacks: {
+              label: function (item) {
+                return ' Avg ' + formatScore(item.parsed.x);
+              }
+            }
+          })
+        },
+        scales: {
+          x: {
+            min: 0,
+            max: 100,
+            ticks: {
+              color: c.text,
+              font: { size: 11 },
+              callback: function (v) { return Number(v).toFixed(0); }
+            },
+            grid: { color: c.grid, drawTicks: false },
+            border: { color: c.grid },
+            title: {
+              display: true,
+              text: 'Average score',
+              color: c.text,
+              font: { size: 11, weight: '400' }
+            }
+          },
+          y: {
+            ticks: { color: c.text, font: { size: 12 } },
+            grid: { display: false },
+            border: { color: c.grid }
+          }
+        }
+      }
+    });
+  }
+
+  function render() {
+    if (typeof Chart === 'undefined') return;
+    renderMetrics();
+    renderHist();
+    renderTopics();
+  }
+
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+    if (histChart) { histChart.destroy(); histChart = null; }
+    if (topicChart) { topicChart.destroy(); topicChart = null; }
+    render();
+  });
+
+  function boot() {
+    if (typeof Chart === 'undefined') {
+      setTimeout(boot, 50);
+      return;
+    }
+    render();
+  }
+  boot();
+})();
+  </script>
+</body>
+</html>

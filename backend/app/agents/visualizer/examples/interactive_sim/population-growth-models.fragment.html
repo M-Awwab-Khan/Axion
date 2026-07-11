@@ -1,0 +1,612 @@
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.0/math.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+    
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    .widget {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 1rem;
+    }
+
+    .model-toggle {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .model-toggle input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .model-toggle label {
+      padding: 8px 14px;
+      border-radius: var(--radius);
+      border: 0.5px solid var(--border);
+      background: var(--surface-1);
+      color: var(--text-secondary);
+      font-size: 14px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .model-toggle input:checked + label {
+      border: 2px solid var(--border-accent);
+      color: var(--text-primary);
+      background: var(--bg-accent);
+      font-weight: 500;
+    }
+
+    .model-toggle input:focus-visible + label {
+      outline: 1.5px solid var(--border-accent);
+      outline-offset: 2px;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 0;
+    }
+
+    .slider-row label {
+      font-size: 14px;
+      color: var(--text-secondary);
+      min-width: 130px;
+    }
+
+    .slider-row input[type="range"] {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .slider-row .readout {
+      font-size: 14px;
+      font-weight: 500;
+      min-width: 56px;
+      text-align: right;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .slider-row.is-disabled {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 1rem;
+    }
+
+    .metric {
+      background: var(--surface-1);
+      border-radius: var(--radius);
+      padding: 1rem;
+    }
+
+    .metric p { margin: 0; }
+
+    .metric .label {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .metric .value {
+      font-size: 22px;
+      font-weight: 500;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      word-break: break-all;
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .swatch.line {
+      height: 3px;
+      width: 16px;
+      border-radius: 1px;
+    }
+
+    .swatch.dash {
+      height: 0;
+      width: 16px;
+      border-top: 2px dashed currentColor;
+      background: transparent !important;
+      border-radius: 0;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 320px;
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      padding: 12px 8px 8px;
+    }
+
+    .caption {
+      margin: 0.75rem 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .formula {
+      margin: 0.5rem 0 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 520px) {
+      .metrics {
+        grid-template-columns: 1fr;
+      }
+    }
+</style>
+
+<div class="widget">
+    <h2 class="sr-only">Interactive population growth models comparing linear, exponential, and logistic growth over time with adjustable growth rate and carrying capacity.</h2>
+
+    <div class="controls">
+      <div class="model-toggle" role="radiogroup" aria-label="Growth model">
+        <input type="radio" name="model" id="model-linear" value="linear" />
+        <label for="model-linear">Linear</label>
+        <input type="radio" name="model" id="model-exp" value="exponential" checked />
+        <label for="model-exp">Exponential</label>
+        <input type="radio" name="model" id="model-logistic" value="logistic" />
+        <label for="model-logistic">Logistic</label>
+      </div>
+
+      <div class="slider-row">
+        <label for="rate">Growth rate r</label>
+        <input id="rate" type="range" min="0.02" max="0.80" step="0.01" value="0.25" />
+        <span id="rate-out" class="readout">0.25</span>
+      </div>
+
+      <div class="slider-row" id="k-row">
+        <label for="capacity">Carrying capacity K</label>
+        <input id="capacity" type="range" min="50" max="1000" step="10" value="400" />
+        <span id="capacity-out" class="readout">400</span>
+      </div>
+    </div>
+
+    <div class="metrics" aria-live="polite">
+      <div class="metric">
+        <p class="label">P(0)</p>
+        <p id="m-p0" class="value">50</p>
+      </div>
+      <div class="metric">
+        <p class="label">P(final)</p>
+        <p id="m-final" class="value">—</p>
+      </div>
+      <div class="metric">
+        <p class="label">Model</p>
+        <p id="m-model" class="value" style="font-size:16px;">—</p>
+      </div>
+    </div>
+
+    <div class="legend" aria-hidden="true">
+      <div class="legend-item"><span class="swatch line" id="swatch-pop"></span><span>Population</span></div>
+      <div class="legend-item" id="legend-k"><span class="swatch dash" id="swatch-k"></span><span>Carrying capacity K</span></div>
+    </div>
+
+    <div class="chart-wrap">
+      <canvas id="chart" role="img" aria-label="Line chart of population over time for the selected growth model.">Population over time</canvas>
+    </div>
+
+    <p id="caption" class="caption">Loading…</p>
+    <p id="formula" class="formula"></p>
+  </div>
+
+  <script>
+(function () {
+  const P0 = 50;
+  const T_MAX = 30; // years
+  const SAMPLES = 120;
+
+  const rateEl = document.getElementById('rate');
+  const capacityEl = document.getElementById('capacity');
+  const rateOut = document.getElementById('rate-out');
+  const capacityOut = document.getElementById('capacity-out');
+  const kRow = document.getElementById('k-row');
+  const legendK = document.getElementById('legend-k');
+  const mP0 = document.getElementById('m-p0');
+  const mFinal = document.getElementById('m-final');
+  const mModel = document.getElementById('m-model');
+  const caption = document.getElementById('caption');
+  const formula = document.getElementById('formula');
+  const canvas = document.getElementById('chart');
+
+  let chart = null;
+
+  function isDark() {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+
+  function colors() {
+    if (isDark()) {
+      return {
+        linear: '#3987e5',
+        exponential: '#199e70',
+        logistic: '#c98500',
+        k: '#e66767',
+        grid: 'rgba(128,128,128,0.22)',
+        text: '#a8a8a2',
+        tooltipBg: '#1e1e1c',
+        tooltipText: '#f0efec'
+      };
+    }
+    return {
+      linear: '#2a78d6',
+      exponential: '#1baf7a',
+      logistic: '#eda100',
+      k: '#e34948',
+      grid: 'rgba(128,128,128,0.15)',
+      text: '#6b6b66',
+      tooltipBg: '#ffffff',
+      tooltipText: '#1e1e1c'
+    };
+  }
+
+  function formatNum(v) {
+    if (v == null || !Number.isFinite(v)) return 'undefined';
+    if (Math.abs(v) >= 10000) return v.toExponential(2);
+    if (Math.abs(v) >= 100) return v.toFixed(0);
+    return v.toFixed(2);
+  }
+
+  function formatPop(v) {
+    if (v == null || !Number.isFinite(v)) return 'undefined';
+    if (v >= 10000) return v.toExponential(2);
+    return Math.round(v).toLocaleString('en-US');
+  }
+
+  function selectedModel() {
+    const el = document.querySelector('input[name="model"]:checked');
+    return el ? el.value : 'exponential';
+  }
+
+  function safeEval(fn) {
+    try {
+      const v = fn();
+      return Number.isFinite(v) ? v : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Linear: P = P0 + (r * P0) * t  — r as fraction of P0 per year (same scale as others)
+  function linearP(t, r) {
+    return safeEval(function () {
+      if (typeof math !== 'undefined') {
+        return math.add(P0, math.multiply(math.multiply(r, P0), t));
+      }
+      return P0 + r * P0 * t;
+    });
+  }
+
+  // Exponential: P = P0 * e^(r t)
+  function expP(t, r) {
+    return safeEval(function () {
+      if (typeof math !== 'undefined') {
+        return math.multiply(P0, math.exp(math.multiply(r, t)));
+      }
+      return P0 * Math.exp(r * t);
+    });
+  }
+
+  // Logistic: P = K / (1 + ((K/P0) - 1) e^(-r t))
+  function logisticP(t, r, K) {
+    return safeEval(function () {
+      if (!(K > 0) || !(P0 > 0)) return null;
+      if (typeof math !== 'undefined') {
+        const ratio = math.subtract(math.divide(K, P0), 1);
+        const denom = math.add(1, math.multiply(ratio, math.exp(math.multiply(-r, t))));
+        return math.divide(K, denom);
+      }
+      const ratio = K / P0 - 1;
+      return K / (1 + ratio * Math.exp(-r * t));
+    });
+  }
+
+  function populationAt(model, t, r, K) {
+    if (model === 'linear') return linearP(t, r);
+    if (model === 'logistic') return logisticP(t, r, K);
+    return expP(t, r);
+  }
+
+  function modelColor(model, c) {
+    return c[model] || c.exponential;
+  }
+
+  function modelLabel(model) {
+    if (model === 'linear') return 'Linear';
+    if (model === 'logistic') return 'Logistic';
+    return 'Exponential';
+  }
+
+  function formulaText(model) {
+    if (model === 'linear') return 'P(t) = P₀ + r P₀ t · constant absolute growth each year';
+    if (model === 'logistic') return 'P(t) = K / (1 + (K/P₀ − 1) e^(−r t)) · slows as P → K';
+    return 'P(t) = P₀ e^(r t) · proportional growth, unbounded';
+  }
+
+  // Plugin: carrying capacity dashed line
+  const kLinePlugin = {
+    id: 'kLine',
+    afterDraw: function (ch) {
+      const model = selectedModel();
+      if (model !== 'logistic') return;
+      const K = parseFloat(capacityEl.value);
+      const yScale = ch.scales.y;
+      const xScale = ch.scales.x;
+      if (!yScale || !xScale) return;
+      const c = colors();
+      const y = yScale.getPixelForValue(K);
+      if (y < yScale.top || y > yScale.bottom) return;
+      const ctx = ch.ctx;
+      ctx.save();
+      ctx.strokeStyle = c.k;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(xScale.left, y);
+      ctx.lineTo(xScale.right, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = c.k;
+      ctx.font = '12px system-ui, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('K = ' + formatPop(K), xScale.right - 4, y - 4);
+      ctx.restore();
+    }
+  };
+
+  function buildSeries(model, r, K) {
+    const labels = [];
+    const data = [];
+    for (let i = 0; i <= SAMPLES; i++) {
+      const t = (T_MAX * i) / SAMPLES;
+      labels.push(t);
+      data.push(populationAt(model, t, r, K));
+    }
+    return { labels: labels, data: data };
+  }
+
+  function ensureChart() {
+    const c = colors();
+    const model = selectedModel();
+    const lineColor = modelColor(model, c);
+
+    document.getElementById('swatch-pop').style.background = lineColor;
+    document.getElementById('swatch-k').style.color = c.k;
+    legendK.style.display = model === 'logistic' ? 'flex' : 'none';
+
+    if (chart) {
+      chart.data.datasets[0].borderColor = lineColor;
+      chart.data.datasets[0].backgroundColor = lineColor;
+      chart.options.scales.x.ticks.color = c.text;
+      chart.options.scales.y.ticks.color = c.text;
+      chart.options.scales.y.grid.color = c.grid;
+      chart.options.scales.x.title.color = c.text;
+      chart.options.scales.y.title.color = c.text;
+      chart.options.plugins.tooltip.backgroundColor = c.tooltipBg;
+      chart.options.plugins.tooltip.titleColor = c.tooltipText;
+      chart.options.plugins.tooltip.bodyColor = c.tooltipText;
+      return chart;
+    }
+
+    chart = new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [{
+          label: 'Population',
+          data: [],
+          borderColor: lineColor,
+          backgroundColor: lineColor,
+          borderWidth: 2,
+          tension: 0.25,
+          pointRadius: 0,
+          pointHoverRadius: 4
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: c.tooltipBg,
+            titleColor: c.tooltipText,
+            bodyColor: c.tooltipText,
+            borderColor: isDark() ? '#3f3f3c' : '#e3e3df',
+            borderWidth: 0.5,
+            padding: 8,
+            cornerRadius: 6,
+            callbacks: {
+              title: function (items) {
+                let t = items[0] && items[0].parsed.x;
+                if (t == null && items[0]) t = parseFloat(items[0].label);
+                return 't = ' + formatNum(t) + ' yr';
+              },
+              label: function (ctx) {
+                return ' P = ' + formatPop(ctx.parsed.y);
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            type: 'linear',
+            min: 0,
+            max: T_MAX,
+            title: {
+              display: true,
+              text: 'Time (years)',
+              color: c.text,
+              font: { size: 12, weight: '400' }
+            },
+            ticks: {
+              color: c.text,
+              font: { size: 11 },
+              callback: function (v) { return Number(v).toFixed(0); }
+            },
+            grid: { display: false },
+            border: { color: c.grid }
+          },
+          y: {
+            beginAtZero: true,
+            title: {
+              display: true,
+              text: 'Population',
+              color: c.text,
+              font: { size: 12, weight: '400' }
+            },
+            ticks: {
+              color: c.text,
+              font: { size: 11 },
+              callback: function (v) {
+                if (v >= 1000) return (v / 1000).toFixed(1) + 'k';
+                return Number(v).toFixed(0);
+              }
+            },
+            grid: { color: c.grid, drawTicks: false },
+            border: { color: c.grid }
+          }
+        }
+      },
+      plugins: [kLinePlugin]
+    });
+    return chart;
+  }
+
+  function render() {
+    if (typeof math === 'undefined' || typeof Chart === 'undefined') {
+      caption.textContent = 'Loading…';
+      return;
+    }
+
+    const model = selectedModel();
+    const r = parseFloat(rateEl.value);
+    const K = parseFloat(capacityEl.value);
+
+    rateOut.textContent = r.toFixed(2);
+    capacityOut.textContent = String(Math.round(K));
+
+    const logisticOn = model === 'logistic';
+    kRow.classList.toggle('is-disabled', !logisticOn);
+    capacityEl.disabled = !logisticOn;
+
+    mP0.textContent = formatPop(P0);
+    mModel.textContent = modelLabel(model);
+    formula.textContent = formulaText(model);
+
+    const series = buildSeries(model, r, K);
+    const finalP = series.data[series.data.length - 1];
+    mFinal.textContent = formatPop(finalP);
+
+    const ch = ensureChart();
+    // Chart.js linear x: use {x,y} points for correct scale
+    ch.data.labels = series.labels;
+    ch.data.datasets[0].data = series.labels.map(function (t, i) {
+      return { x: t, y: series.data[i] };
+    });
+
+    // Y max: give headroom; for logistic include K
+    let yMax = 0;
+    for (let i = 0; i < series.data.length; i++) {
+      const v = series.data[i];
+      if (v != null && v > yMax) yMax = v;
+    }
+    if (logisticOn && K > yMax) yMax = K;
+    yMax = yMax * 1.12;
+    if (!(yMax > 0)) yMax = 100;
+    ch.options.scales.y.max = yMax;
+
+    ch.update('none');
+
+    let shape;
+    if (model === 'linear') shape = 'straight line — constant additions each year';
+    else if (model === 'exponential') shape = 'J-curve — accelerates without bound';
+    else shape = 'S-curve — approaches carrying capacity K';
+
+    caption.textContent =
+      modelLabel(model) + ' growth · r = ' + r.toFixed(2) +
+      (logisticOn ? ' · K = ' + formatPop(K) : '') +
+      ' · at t = ' + T_MAX + ' yr, P ≈ ' + formatPop(finalP) +
+      ' · ' + shape;
+  }
+
+  document.querySelectorAll('input[name="model"]').forEach(function (el) {
+    el.addEventListener('change', render);
+  });
+  rateEl.addEventListener('input', render);
+  capacityEl.addEventListener('input', render);
+
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+    if (chart) {
+      chart.destroy();
+      chart = null;
+    }
+    render();
+  });
+
+  function boot() {
+    if (typeof math === 'undefined' || typeof Chart === 'undefined') {
+      caption.textContent = 'Loading…';
+      setTimeout(boot, 50);
+      return;
+    }
+    render();
+  }
+  boot();
+})();
+  </script>

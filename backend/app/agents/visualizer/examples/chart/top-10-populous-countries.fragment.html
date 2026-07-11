@@ -1,0 +1,167 @@
+<style>
+* { box-sizing: border-box; }
+
+    
+
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0);
+    }
+
+    .widget { max-width: 760px; margin: 0 auto; }
+
+    .legend {
+      display: flex; gap: 16px; flex-wrap: wrap;
+      margin-bottom: 0.75rem; font-size: 13px; color: var(--text-secondary);
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .swatch { width: 12px; height: 12px; border-radius: 2px; flex-shrink: 0; background: var(--series-1); }
+
+    .chart-wrap {
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      padding: 1rem;
+    }
+
+    .caption {
+      margin: 0.75rem 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+</style>
+
+<div class="widget">
+    <div class="legend" aria-hidden="true">
+      <div class="legend-item"><span class="swatch"></span><span>Population (millions)</span></div>
+    </div>
+
+    <div class="chart-wrap">
+      <div style="position:relative; height:440px;">
+        <canvas id="bar-chart" role="img"
+          aria-label="Horizontal bar chart ranking the ten most populous countries by synthetic 2024 population, sorted from largest to smallest.">
+          <span class="sr-only">See the data table below for the exact figures.</span>
+        </canvas>
+      </div>
+    </div>
+
+    <p class="caption">Illustrative dataset · synthetic 2024 figures in millions, sorted descending. Values are labeled at the end of each bar.</p>
+
+    <table class="sr-only">
+      <caption>Ten most populous countries by synthetic 2024 population, in millions, ranked descending.</caption>
+      <thead><tr><th scope="col">Country</th><th scope="col">Population (millions)</th></tr></thead>
+      <tbody id="data-table-body"></tbody>
+    </table>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <script>
+(function () {
+  "use strict";
+
+  // ---- Dataset: 10 most populous countries, sorted descending ----
+  var DATA = [
+    { country: "India",          pop: 1428 },
+    { country: "China",          pop: 1410 },
+    { country: "United States",  pop: 342 },
+    { country: "Indonesia",      pop: 279 },
+    { country: "Pakistan",       pop: 245 },
+    { country: "Nigeria",        pop: 225 },
+    { country: "Brazil",         pop: 217 },
+    { country: "Bangladesh",     pop: 174 },
+    { country: "Russia",         pop: 144 },
+    { country: "Mexico",         pop: 129 }
+  ];
+  // defensive sort so the chart is correct even if DATA order changes
+  DATA.sort(function (a, b) { return b.pop - a.pop; });
+
+  // Chart.js draws category index 0 at the bottom for horizontal bars, so
+  // reverse to put rank #1 at the top visually.
+  var ordered = DATA.slice().reverse();
+  var labels = ordered.map(function (d) { return d.country; });
+  var values = ordered.map(function (d) { return d.pop; });
+
+  // ---- Accessible table (keeps the true descending rank order) ----
+  var rows = "";
+  DATA.forEach(function (d, i) {
+    rows += "<tr><th scope=\"row\">" + (i + 1) + ". " + d.country + "</th><td>" + d.pop + "M</td></tr>";
+  });
+  document.getElementById("data-table-body").innerHTML = rows;
+
+  // ---- Theme ----
+  var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  var seriesColor = dark ? "#3987e5" : "#2a78d6";
+  var tickColor = dark ? "#a8a8a2" : "#6b6b66";
+  var gridColor = "rgba(128,128,128,0.15)";
+  var valueColor = dark ? "#f0efec" : "#1e1e1c"; // --text-primary
+
+  // ---- Value-label-on-bar plugin ----
+  var labelPlugin = {
+    id: "barValues",
+    afterDatasetsDraw: function (chart) {
+      var ds = chart.data.datasets[0];
+      var meta = chart.getDatasetMeta(0);
+      var c = chart.ctx;
+      c.save();
+      c.font = "12px system-ui, sans-serif";
+      c.fillStyle = valueColor;
+      c.textBaseline = "middle";
+      c.textAlign = "left";
+      for (var i = 0; i < meta.data.length; i++) {
+        var bar = meta.data[i];
+        var val = ds.data[i];
+        c.fillText(val.toLocaleString() + "M", bar.x + 6, bar.y);
+      }
+      c.restore();
+    }
+  };
+
+  new Chart(document.getElementById("bar-chart"), {
+    type: "bar",
+    data: {
+      labels: labels,
+      datasets: [{
+        label: "Population",
+        data: values,
+        backgroundColor: seriesColor,
+        borderColor: seriesColor,
+        borderWidth: 0,
+        borderRadius: 4,        // value-end corners
+        borderSkipped: false,
+        maxBarThickness: 24
+      }]
+    },
+    options: {
+      indexAxis: "y",          // horizontal bars
+      responsive: true,
+      maintainAspectRatio: false,
+      layout: { padding: { right: 56 } }, // room for the value labels
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: dark ? "#323230" : "#ffffff",
+          titleColor: dark ? "#f0efec" : "#1e1e1c",
+          bodyColor: dark ? "#f0efec" : "#1e1e1c",
+          padding: 8, cornerRadius: 6, displayColors: false,
+          callbacks: {
+            label: function (item) { return item.parsed.x.toLocaleString() + " million"; }
+          }
+        }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: "Population (millions)", color: tickColor, font: { size: 13 } },
+          ticks: { color: tickColor, callback: function (v) { return Number(v).toLocaleString(); } },
+          grid: { color: gridColor },
+          beginAtZero: true
+        },
+        y: {
+          ticks: { color: tickColor },
+          grid: { display: false }
+        }
+      }
+    },
+    plugins: [labelPlugin]
+  });
+})();
+  </script>

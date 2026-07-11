@@ -1,0 +1,701 @@
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.0/math.min.js"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+    
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    .widget {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 1rem;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 0;
+    }
+
+    .slider-row label {
+      font-size: 14px;
+      color: var(--text-secondary);
+      min-width: 100px;
+    }
+
+    .slider-row input[type="range"] {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .slider-row .readout {
+      font-size: 14px;
+      font-weight: 500;
+      min-width: 52px;
+      text-align: right;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      padding: 8px 16px;
+      border-radius: var(--radius);
+      border: none;
+      background: var(--text-accent);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    button.secondary {
+      background: var(--surface-1);
+      color: var(--text-primary);
+      border: 0.5px solid var(--border);
+    }
+
+    button:focus-visible {
+      outline: 1.5px solid var(--border-accent);
+      outline-offset: 2px;
+    }
+
+    button:active {
+      opacity: 0.9;
+    }
+
+    .hint {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 1rem;
+    }
+
+    .metric {
+      background: var(--surface-1);
+      border-radius: var(--radius);
+      padding: 1rem;
+    }
+
+    .metric p { margin: 0; }
+
+    .metric .label {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .metric .value {
+      font-size: 22px;
+      font-weight: 500;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      word-break: break-all;
+    }
+
+    .metric .value.muted {
+      color: var(--text-muted);
+      font-size: 16px;
+      font-weight: 400;
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .swatch.line {
+      height: 3px;
+      border-radius: 1px;
+      width: 16px;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      height: 380px;
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      overflow: hidden;
+    }
+
+    .canvas-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .caption {
+      margin: 0.75rem 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .caption .warn {
+      color: var(--text-warning);
+    }
+
+    .caption .error {
+      color: var(--text-danger);
+    }
+
+    .loss-eq {
+      margin: 0.5rem 0 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    @media (max-width: 560px) {
+      .metrics {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+</style>
+
+<div class="widget">
+    <h2 class="sr-only">Interactive gradient descent on a 2D bowl-shaped loss surface, with a contour plot, learning-rate slider, and step button.</h2>
+
+    <div class="controls">
+      <div class="slider-row">
+        <label for="lr">Learning rate η</label>
+        <input id="lr" type="range" min="0.02" max="1.20" step="0.01" value="0.15" />
+        <span id="lr-out" class="readout">0.15</span>
+      </div>
+      <div class="btn-row">
+        <button type="button" id="btn-step">Step</button>
+        <button type="button" id="btn-reset" class="secondary">Reset</button>
+      </div>
+      <p class="hint">Loss L(x, y) = 0.15 x² + 1.20 y² · elliptical bowl, minimum at (0, 0)</p>
+    </div>
+
+    <div class="metrics" aria-live="polite">
+      <div class="metric">
+        <p class="label">Step</p>
+        <p id="m-step" class="value">0</p>
+      </div>
+      <div class="metric">
+        <p class="label">Loss L</p>
+        <p id="m-loss" class="value">—</p>
+      </div>
+      <div class="metric">
+        <p class="label">Position</p>
+        <p id="m-pos" class="value" style="font-size:16px;">—</p>
+      </div>
+      <div class="metric">
+        <p class="label">‖∇L‖</p>
+        <p id="m-grad" class="value">—</p>
+      </div>
+    </div>
+
+    <div class="legend" aria-hidden="true">
+      <div class="legend-item"><span class="swatch" id="swatch-pt"></span><span>Current point</span></div>
+      <div class="legend-item"><span class="swatch line" id="swatch-path"></span><span>Path</span></div>
+      <div class="legend-item"><span class="swatch line" id="swatch-grad"></span><span>−∇L direction</span></div>
+      <div class="legend-item"><span class="swatch" id="swatch-min"></span><span>Minimum</span></div>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="plot" role="img" aria-label="Concentric ellipses showing a bowl-shaped loss surface with a gradient-descent path and current point.">Gradient descent loss surface</canvas>
+    </div>
+
+    <p id="caption" class="caption">Loading…</p>
+    <p class="loss-eq">Update: (x, y) ← (x, y) − η · ∇L</p>
+  </div>
+
+  <script>
+(function () {
+  // Elliptical bowl: L = ax² + by²
+  // ∇L = (2ax, 2by)
+  // Critical η for y-direction (steeper): η < 1/b ≈ 0.83 for pure 1D along y
+  const A_COEF = 0.15;
+  const B_COEF = 1.20;
+  const X_MIN = -3.2;
+  const X_MAX = 3.2;
+  const Y_MIN = -3.2;
+  const Y_MAX = 3.2;
+  const START = { x: 2.6, y: 2.2 };
+
+  const lrEl = document.getElementById('lr');
+  const lrOut = document.getElementById('lr-out');
+  const btnStep = document.getElementById('btn-step');
+  const btnReset = document.getElementById('btn-reset');
+  const mStep = document.getElementById('m-step');
+  const mLoss = document.getElementById('m-loss');
+  const mPos = document.getElementById('m-pos');
+  const mGrad = document.getElementById('m-grad');
+  const caption = document.getElementById('caption');
+  const canvas = document.getElementById('plot');
+  const ctx = canvas.getContext('2d');
+
+  let point = { x: START.x, y: START.y };
+  let path = [{ x: START.x, y: START.y }];
+  let stepCount = 0;
+
+  // Level sets of L = a x² + b y² drawn largest → smallest
+  const LEVELS = [0.3, 0.8, 1.5, 2.5, 4.0, 6.0, 8.5];
+
+  const COLORS = {
+    light: {
+      ellipseFill: ['#eaf2fb', '#d6e6f8', '#b9d4f2', '#8fb8e8', '#5c93db', '#2a78d6', '#1e5fa8'],
+      ellipseStroke: 'rgba(42,120,214,0.35)',
+      path: '#eda100',
+      point: '#e34948',
+      grad: '#4a3aa7',
+      min: '#1baf7a',
+      axis: '#9c9c96',
+      grid: 'rgba(128,128,128,0.12)',
+      text: '#6b6b66',
+      plotBg: '#f0f4f8'
+    },
+    dark: {
+      ellipseFill: ['#1a2a3d', '#1e3550', '#24466a', '#2b5a88', '#3470a8', '#3987e5', '#5a9eeb'],
+      ellipseStroke: 'rgba(57,135,229,0.40)',
+      path: '#c98500',
+      point: '#e66767',
+      grad: '#9085e9',
+      min: '#199e70',
+      axis: '#7a7a74',
+      grid: 'rgba(128,128,128,0.18)',
+      text: '#a8a8a2',
+      plotBg: '#222428'
+    }
+  };
+
+  function isDark() {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+
+  function palette() {
+    return isDark() ? COLORS.dark : COLORS.light;
+  }
+
+  function formatNum(v) {
+    if (v == null || !Number.isFinite(v)) return 'undefined';
+    if (Math.abs(v) >= 1000 || (Math.abs(v) > 0 && Math.abs(v) < 0.005)) {
+      return v.toExponential(2);
+    }
+    return v.toFixed(2);
+  }
+
+  function loss(x, y) {
+    if (typeof math !== 'undefined') {
+      return math.add(
+        math.multiply(A_COEF, math.pow(x, 2)),
+        math.multiply(B_COEF, math.pow(y, 2))
+      );
+    }
+    return A_COEF * x * x + B_COEF * y * y;
+  }
+
+  function grad(x, y) {
+    // ∇L = (2 a x, 2 b y)
+    if (typeof math !== 'undefined') {
+      return {
+        x: math.multiply(2, math.multiply(A_COEF, x)),
+        y: math.multiply(2, math.multiply(B_COEF, y))
+      };
+    }
+    return { x: 2 * A_COEF * x, y: 2 * B_COEF * y };
+  }
+
+  function gradMag(g) {
+    if (typeof math !== 'undefined') {
+      return math.sqrt(math.add(math.pow(g.x, 2), math.pow(g.y, 2)));
+    }
+    return Math.sqrt(g.x * g.x + g.y * g.y);
+  }
+
+  function safeLoss(x, y) {
+    try {
+      const L = loss(x, y);
+      return Number.isFinite(L) ? L : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function setLegend() {
+    const c = palette();
+    document.getElementById('swatch-pt').style.background = c.point;
+    document.getElementById('swatch-path').style.background = c.path;
+    document.getElementById('swatch-grad').style.background = c.grad;
+    document.getElementById('swatch-min').style.background = c.min;
+  }
+
+  function layout() {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const w = Math.max(1, Math.floor(rect.width));
+    const h = Math.max(1, Math.floor(rect.height));
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { w: w, h: h };
+  }
+
+  function makeMaps(w, h) {
+    const pad = { top: 16, right: 16, bottom: 28, left: 36 };
+    const pw = w - pad.left - pad.right;
+    const ph = h - pad.top - pad.bottom;
+    return {
+      pad: pad,
+      pw: pw,
+      ph: ph,
+      xToPx: function (x) { return pad.left + ((x - X_MIN) / (X_MAX - X_MIN)) * pw; },
+      yToPx: function (y) { return pad.top + ((Y_MAX - y) / (Y_MAX - Y_MIN)) * ph; },
+      pxToX: function (px) { return X_MIN + ((px - pad.left) / pw) * (X_MAX - X_MIN); },
+      pxToY: function (py) { return Y_MAX - ((py - pad.top) / ph) * (Y_MAX - Y_MIN); }
+    };
+  }
+
+  function drawEllipses(map, w, h, c) {
+    // Soft plot background inside the axis frame
+    ctx.fillStyle = c.plotBg;
+    ctx.fillRect(map.pad.left, map.pad.top, map.pw, map.ph);
+
+    // Light grid
+    ctx.strokeStyle = c.grid;
+    ctx.lineWidth = 1;
+    for (let g = -3; g <= 3; g++) {
+      const gx = map.xToPx(g);
+      const gy = map.yToPx(g);
+      ctx.beginPath();
+      ctx.moveTo(gx, map.pad.top);
+      ctx.lineTo(gx, h - map.pad.bottom);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(map.pad.left, gy);
+      ctx.lineTo(w - map.pad.right, gy);
+      ctx.stroke();
+    }
+
+    // L = a x² + b y² = c  ⇒  ellipse with rx = sqrt(c/a), ry = sqrt(c/b)
+    // Draw largest first so smaller rings sit on top (concentric bands)
+    const cx = map.xToPx(0);
+    const cy = map.yToPx(0);
+    const sx = map.pw / (X_MAX - X_MIN);
+    const sy = map.ph / (Y_MAX - Y_MIN);
+
+    // Clip to plot area so ellipses don't spill into labels
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(map.pad.left, map.pad.top, map.pw, map.ph);
+    ctx.clip();
+
+    for (let i = LEVELS.length - 1; i >= 0; i--) {
+      const level = LEVELS[i];
+      const rx = Math.sqrt(level / A_COEF) * sx;
+      const ry = Math.sqrt(level / B_COEF) * sy;
+
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = c.ellipseFill[i];
+      ctx.fill();
+      ctx.strokeStyle = c.ellipseStroke;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawAxes(map, w, h, c) {
+    ctx.strokeStyle = c.axis;
+    ctx.lineWidth = 1;
+    // x-axis (y=0)
+    if (Y_MIN < 0 && Y_MAX > 0) {
+      const zy = map.yToPx(0);
+      ctx.beginPath();
+      ctx.moveTo(map.pad.left, zy);
+      ctx.lineTo(w - map.pad.right, zy);
+      ctx.stroke();
+    }
+    // y-axis (x=0)
+    if (X_MIN < 0 && X_MAX > 0) {
+      const zx = map.xToPx(0);
+      ctx.beginPath();
+      ctx.moveTo(zx, map.pad.top);
+      ctx.lineTo(zx, h - map.pad.bottom);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = c.text;
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    [-3, -1.5, 0, 1.5, 3].forEach(function (x) {
+      if (x < X_MIN || x > X_MAX) return;
+      ctx.fillText(formatNum(x), map.xToPx(x), h - map.pad.bottom + 6);
+    });
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    [-3, -1.5, 0, 1.5, 3].forEach(function (y) {
+      if (y < Y_MIN || y > Y_MAX) return;
+      ctx.fillText(formatNum(y), map.pad.left - 6, map.yToPx(y));
+    });
+  }
+
+  function drawArrow(x0, y0, x1, y1, color, lineWidth) {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 4) return;
+    const head = Math.min(12, len * 0.35);
+    const ux = dx / len;
+    const uy = dy / len;
+    const bx = x1 - ux * head;
+    const by = y1 - uy * head;
+    const px = -uy;
+    const py = ux;
+
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(bx, by);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(bx + px * head * 0.45, by + py * head * 0.45);
+    ctx.lineTo(bx - px * head * 0.45, by - py * head * 0.45);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function classifyBehavior(eta) {
+    // For L = a x² + b y², GD on each axis: u <- (1 - 2 η c) u
+    // Converges if |1 - 2 η c| < 1 ⇒ 0 < η < 1/c
+    // Oscillates (sign flip) if 1 - 2 η c < 0 ⇒ η > 1/(2c)
+    // Diverges if |1 - 2 η c| > 1 ⇒ η > 1/c
+    const critY = 1 / B_COEF;       // ~0.833
+    const oscY = 1 / (2 * B_COEF);  // ~0.417
+    const critX = 1 / A_COEF;       // ~6.67 (beyond slider)
+
+    if (eta > critY + 0.02) return 'diverging';
+    if (eta > oscY + 0.02) return 'overshooting';
+    if (eta < 0.06) return 'slow';
+    return 'converging';
+  }
+
+  function render() {
+    setLegend();
+    const c = palette();
+    const size = layout();
+    const w = size.w;
+    const h = size.h;
+    const map = makeMaps(w, h);
+    const eta = parseFloat(lrEl.value);
+    lrOut.textContent = eta.toFixed(2);
+
+    if (typeof math === 'undefined') {
+      caption.textContent = 'Loading math engine…';
+      return;
+    }
+
+    const L = safeLoss(point.x, point.y);
+    const g = grad(point.x, point.y);
+    const gMag = gradMag(g);
+
+    mStep.textContent = String(stepCount);
+    mLoss.textContent = L == null ? 'undefined' : formatNum(L);
+    mLoss.classList.toggle('muted', L == null);
+    mPos.textContent = '(' + formatNum(point.x) + ', ' + formatNum(point.y) + ')';
+    mGrad.textContent = formatNum(gMag);
+    mGrad.classList.toggle('muted', !Number.isFinite(gMag));
+
+    ctx.clearRect(0, 0, w, h);
+    drawEllipses(map, w, h, c);
+    drawAxes(map, w, h, c);
+
+    // Minimum marker
+    const mz = { x: map.xToPx(0), y: map.yToPx(0) };
+    ctx.beginPath();
+    ctx.arc(mz.x, mz.y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = c.min;
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = isDark() ? '#1e1e1c' : '#ffffff';
+    ctx.stroke();
+
+    // Path
+    if (path.length > 1) {
+      ctx.strokeStyle = c.path;
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      path.forEach(function (p, i) {
+        const px = map.xToPx(p.x);
+        const py = map.yToPx(p.y);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+
+      // Path dots
+      path.forEach(function (p, i) {
+        if (i === path.length - 1) return;
+        ctx.beginPath();
+        ctx.arc(map.xToPx(p.x), map.yToPx(p.y), 3, 0, Math.PI * 2);
+        ctx.fillStyle = c.path;
+        ctx.globalAlpha = 0.55;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      });
+    }
+
+    // Negative gradient direction (descent direction)
+    if (Number.isFinite(gMag) && gMag > 1e-6) {
+      const scale = 0.55; // world-units of arrow length ~ proportional
+      const len = Math.min(1.1, 0.35 + 0.25 * Math.min(gMag, 4));
+      const ux = -g.x / gMag;
+      const uy = -g.y / gMag;
+      const tip = {
+        x: point.x + ux * len,
+        y: point.y + uy * len
+      };
+      drawArrow(
+        map.xToPx(point.x),
+        map.yToPx(point.y),
+        map.xToPx(tip.x),
+        map.yToPx(tip.y),
+        c.grad,
+        2
+      );
+    }
+
+    // Current point
+    const pp = { x: map.xToPx(point.x), y: map.yToPx(point.y) };
+    ctx.beginPath();
+    ctx.arc(pp.x, pp.y, 7, 0, Math.PI * 2);
+    ctx.fillStyle = c.point;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = isDark() ? '#1e1e1c' : '#ffffff';
+    ctx.stroke();
+
+    // Caption
+    const behavior = classifyBehavior(eta);
+    const outOfBounds =
+      point.x < X_MIN || point.x > X_MAX || point.y < Y_MIN || point.y > Y_MAX;
+
+    if (outOfBounds) {
+      caption.innerHTML =
+        '<span class="error">Point left the plotted region — learning rate is too high. Reset and try a smaller η.</span>';
+    } else if (behavior === 'diverging') {
+      caption.innerHTML =
+        '<span class="warn">η = ' + eta.toFixed(2) + ' is above the stability limit (~' +
+        formatNum(1 / B_COEF) + ') for the steep axis — steps will overshoot and grow.</span>';
+    } else if (behavior === 'overshooting') {
+      caption.innerHTML =
+        '<span class="warn">η = ' + eta.toFixed(2) + ' · overshooting on the steep (y) axis, still often converges.</span>';
+    } else if (behavior === 'slow') {
+      caption.textContent =
+        'η = ' + eta.toFixed(2) + ' · stable but slow — many steps to reach the minimum.';
+    } else {
+      caption.textContent =
+        'η = ' + eta.toFixed(2) +
+        ' · step ' + stepCount +
+        ' · L = ' + formatNum(L) +
+        ' · moving toward (0, 0)';
+    }
+  }
+
+  function doStep() {
+    if (typeof math === 'undefined') return;
+    const eta = parseFloat(lrEl.value);
+    const g = grad(point.x, point.y);
+    let nx, ny;
+    if (typeof math !== 'undefined') {
+      nx = math.subtract(point.x, math.multiply(eta, g.x));
+      ny = math.subtract(point.y, math.multiply(eta, g.y));
+    } else {
+      nx = point.x - eta * g.x;
+      ny = point.y - eta * g.y;
+    }
+    if (!Number.isFinite(nx) || !Number.isFinite(ny)) {
+      caption.innerHTML = '<span class="error">Step produced a non-finite position — reset and lower η.</span>';
+      return;
+    }
+    point = { x: nx, y: ny };
+    path.push({ x: nx, y: ny });
+    // Cap path length for performance
+    if (path.length > 200) path = path.slice(path.length - 200);
+    stepCount += 1;
+    render();
+  }
+
+  function doReset() {
+    point = { x: START.x, y: START.y };
+    path = [{ x: START.x, y: START.y }];
+    stepCount = 0;
+    render();
+  }
+
+  lrEl.addEventListener('input', render);
+  btnStep.addEventListener('click', doStep);
+  btnReset.addEventListener('click', doReset);
+  window.addEventListener('resize', render);
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+
+  function boot() {
+    if (typeof math === 'undefined') {
+      caption.textContent = 'Loading math engine…';
+      setTimeout(boot, 50);
+      return;
+    }
+    render();
+  }
+  boot();
+})();
+  </script>

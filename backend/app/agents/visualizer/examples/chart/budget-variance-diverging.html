@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Budget variance by department</title>
+  <!--
+    Standalone review copy: includes full <!DOCTYPE>/<html>/<body> wrapper
+    so it can be opened directly in a browser tab. Before this file is used
+    as a worked example for the runtime code-generation agent, strip these
+    outer wrapper tags back out into a plain fragment (keep the :root /
+    dark-mode variable block).
+  -->
+  <style>
+    :root {
+      --surface-0: transparent;
+      --surface-1: #f5f5f3;
+      --surface-2: #ffffff;
+      --text-primary: #1e1e1c;
+      --text-secondary: #6b6b66;
+      --text-muted: #9c9c96;
+      --border: #e3e3df;
+      --border-strong: #c4c4be;
+      --border-accent: #2a78d6;
+      --bg-accent: #e8f1fb;
+      --text-accent: #2a78d6;
+      --bg-danger: #fceaea;
+      --text-danger: #d03b3b;
+      --bg-success: #e6f7e6;
+      --text-success: #0ca30c;
+      --bg-warning: #fff6e0;
+      --text-warning: #c98500;
+      --radius: 8px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface-0: transparent;
+        --surface-1: #2a2a28;
+        --surface-2: #323230;
+        --text-primary: #f0efec;
+        --text-secondary: #a8a8a2;
+        --text-muted: #7a7a74;
+        --border: #3f3f3c;
+        --border-strong: #555552;
+        --border-accent: #3987e5;
+        --bg-accent: #1a2a3d;
+        --text-accent: #3987e5;
+        --bg-danger: #3d2222;
+        --text-danger: #e66767;
+        --bg-success: #1a2e1a;
+        --text-success: #0ca30c;
+        --bg-warning: #3d3520;
+        --text-warning: #c98500;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 1rem;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 1.7;
+      color: var(--text-primary);
+      background: var(--surface-0);
+    }
+
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0);
+    }
+
+    .widget { max-width: 760px; margin: 0 auto; }
+
+    .legend {
+      display: flex; gap: 16px; flex-wrap: wrap;
+      margin-bottom: 0.75rem; font-size: 13px; color: var(--text-secondary);
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .swatch { width: 12px; height: 12px; border-radius: 2px; flex-shrink: 0; }
+
+    .chart-wrap {
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      padding: 1rem;
+    }
+
+    .caption {
+      margin: 0.75rem 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="widget">
+    <div class="legend" aria-hidden="true">
+      <div class="legend-item"><span class="swatch" id="leg-over"></span><span>Over budget (actual &gt; planned)</span></div>
+      <div class="legend-item"><span class="swatch" id="leg-under"></span><span>Under budget (actual &lt; planned)</span></div>
+    </div>
+
+    <div class="chart-wrap">
+      <div style="position:relative; height:380px;">
+        <canvas id="diverge-chart" role="img"
+          aria-label="Diverging horizontal bar chart of budget variance, actual minus planned, across eight departments. Bars to the right are over budget; bars to the left are under budget.">
+          <span class="sr-only">See the data table below for the exact variance per department.</span>
+        </canvas>
+      </div>
+    </div>
+
+    <p class="caption">Illustrative dataset · synthetic company budget. Variance is actual spend minus planned spend, in thousands of dollars; bars diverge from zero.</p>
+
+    <table class="sr-only">
+      <caption>Budget variance by department, in thousands of dollars. Positive values are over budget; negative values are under budget.</caption>
+      <thead><tr><th scope="col">Department</th><th scope="col">Variance ($000s)</th></tr></thead>
+      <tbody id="data-table-body"></tbody>
+    </table>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <script>
+(function () {
+  "use strict";
+
+  // ---- Diverging palette (§9.3): blue = over, red = under ----
+  // Note: a diverging chart uses the blue<->red pair, NOT the categorical palette.
+  var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  var OVER_COLOR  = dark ? "#3987e5" : "#2a78d6"; // blue
+  var UNDER_COLOR = dark ? "#e66767" : "#e34948"; // red
+  var tickColor = dark ? "#a8a8a2" : "#6b6b66";
+  var gridColor = "rgba(128,128,128,0.15)";
+  var valueColor = dark ? "#f0efec" : "#1e1e1c";
+
+  document.getElementById("leg-over").style.background = OVER_COLOR;
+  document.getElementById("leg-under").style.background = UNDER_COLOR;
+
+  // ---- Dataset: 8 departments, variance = actual - planned ($000s) ----
+  var DATA = [
+    { dept: "Sales",         variance: -42 },
+    { dept: "Operations",    variance: 35 },
+    { dept: "Engineering",   variance: 78 },
+    { dept: "Marketing",     variance: -28 },
+    { dept: "Customer support", variance: 19 },
+    { dept: "Legal",         variance: -15 },
+    { dept: "Human resources", variance: 12 },
+    { dept: "Facilities",    variance: -8 }
+  ];
+
+  // Sort by variance descending so the largest over-budget item is at the
+  // top and the most under-budget at the bottom.
+  DATA.sort(function (a, b) { return b.variance - a.variance; });
+
+  // Chart.js draws category index 0 at the bottom, so reverse for display
+  // to keep "largest over" at the top.
+  var ordered = DATA.slice().reverse();
+  var labels = ordered.map(function (d) { return d.dept; });
+  var values = ordered.map(function (d) { return d.variance; });
+  // per-bar color: blue for positive, red for negative
+  var colors = ordered.map(function (d) {
+    return d.variance >= 0 ? OVER_COLOR : UNDER_COLOR;
+  });
+
+  // ---- Accessible table ----
+  var rows = "";
+  DATA.forEach(function (d) {
+    var v = d.variance;
+    var sign = v > 0 ? "+" : "−";
+    rows += "<tr><th scope=\"row\">" + d.dept + "</th><td>" + sign +
+      " $" + Math.abs(v) + "k</td></tr>";
+  });
+  document.getElementById("data-table-body").innerHTML = rows;
+
+  // ---- Value-label plugin (label sits outside the bar end) ----
+  var labelPlugin = {
+    id: "barValues",
+    afterDatasetsDraw: function (chart) {
+      var ds = chart.data.datasets[0];
+      var meta = chart.getDatasetMeta(0);
+      var c = chart.ctx;
+      c.save();
+      c.font = "12px system-ui, sans-serif";
+      c.fillStyle = valueColor;
+      c.textBaseline = "middle";
+      for (var i = 0; i < meta.data.length; i++) {
+        var bar = meta.data[i];
+        var val = ds.data[i];
+        var sign = val > 0 ? "+" : "−";
+        var text = sign + " $" + Math.abs(val) + "k";
+        if (val >= 0) {
+          c.textAlign = "left";
+          c.fillText(text, bar.x + 6, bar.y);
+        } else {
+          c.textAlign = "right";
+          c.fillText(text, bar.x - 6, bar.y);
+        }
+      }
+      c.restore();
+    }
+  };
+
+  new Chart(document.getElementById("diverge-chart"), {
+    type: "bar",
+    data: {
+      labels: labels,
+      datasets: [{
+        label: "Variance",
+        data: values,
+        backgroundColor: colors,
+        borderColor: colors,
+        borderWidth: 0,
+        borderRadius: 4,        // value-end corners
+        borderSkipped: false,
+        maxBarThickness: 24
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      layout: { padding: { left: 56, right: 56 } }, // room for labels on both sides
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: dark ? "#323230" : "#ffffff",
+          titleColor: dark ? "#f0efec" : "#1e1e1c",
+          bodyColor: dark ? "#f0efec" : "#1e1e1c",
+          padding: 8, cornerRadius: 6, displayColors: false,
+          callbacks: {
+            label: function (item) {
+              var v = item.parsed.x;
+              var sign = v > 0 ? "+" : "−";
+              return sign + " $" + Math.abs(v) + "k variance";
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: "Variance ($000s)", color: tickColor, font: { size: 13 } },
+          ticks: {
+            color: tickColor,
+            callback: function (v) {
+              var n = Number(v);
+              return (n > 0 ? "+" : "") + n.toLocaleString();
+            }
+          },
+          grid: { color: gridColor }
+          // zero baseline is automatic since min/max straddle 0
+        },
+        y: {
+          ticks: { color: tickColor },
+          grid: { display: false }
+        }
+      }
+    },
+    plugins: [labelPlugin]
+  });
+})();
+  </script>
+</body>
+</html>

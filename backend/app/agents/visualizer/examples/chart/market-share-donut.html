@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Market share donut</title>
+  <!--
+    Standalone review copy: includes full <!DOCTYPE>/<html>/<body> wrapper
+    so it can be opened directly in a browser tab. Before this file is used
+    as a worked example for the runtime code-generation agent, strip these
+    outer wrapper tags back out into a plain fragment (keep the :root /
+    dark-mode variable block).
+  -->
+  <style>
+    :root {
+      --surface-0: transparent;
+      --surface-1: #f5f5f3;
+      --surface-2: #ffffff;
+      --text-primary: #1e1e1c;
+      --text-secondary: #6b6b66;
+      --text-muted: #9c9c96;
+      --border: #e3e3df;
+      --border-strong: #c4c4be;
+      --border-accent: #2a78d6;
+      --bg-accent: #e8f1fb;
+      --text-accent: #2a78d6;
+      --bg-danger: #fceaea;
+      --text-danger: #d03b3b;
+      --bg-success: #e6f7e6;
+      --text-success: #0ca30c;
+      --bg-warning: #fff6e0;
+      --text-warning: #c98500;
+      --radius: 8px;
+      /* Categorical canvas palette §9.3 — slots 1–5 */
+      --slot-1: #2a78d6;
+      --slot-2: #1baf7a;
+      --slot-3: #eda100;
+      --slot-4: #008300;
+      --slot-5: #4a3aa7;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface-0: transparent;
+        --surface-1: #2a2a28;
+        --surface-2: #323230;
+        --text-primary: #f0efec;
+        --text-secondary: #a8a8a2;
+        --text-muted: #7a7a74;
+        --border: #3f3f3c;
+        --border-strong: #555552;
+        --border-accent: #3987e5;
+        --bg-accent: #1a2a3d;
+        --text-accent: #3987e5;
+        --bg-danger: #3d2222;
+        --text-danger: #e66767;
+        --bg-success: #1a2e1a;
+        --text-success: #0ca30c;
+        --bg-warning: #3d3520;
+        --text-warning: #c98500;
+        --slot-1: #3987e5;
+        --slot-2: #199e70;
+        --slot-3: #c98500;
+        --slot-4: #008300;
+        --slot-5: #9085e9;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 1rem;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 1.7;
+      color: var(--text-primary);
+      background: var(--surface-0);
+    }
+
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0);
+    }
+
+    .widget {
+      max-width: 620px;
+      margin: 0 auto;
+    }
+
+    .chart-wrap {
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      padding: 1rem;
+    }
+
+    /* Custom legend with percentages */
+    .legend {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 0.75rem;
+      font-size: 14px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .swatch {
+      width: 12px; height: 12px; border-radius: 2px; flex-shrink: 0;
+    }
+    .legend-item .name { color: var(--text-primary); flex: 1; }
+    .legend-item .pct {
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+      font-weight: 500;
+    }
+
+    .caption {
+      margin: 0.75rem 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="widget">
+    <div class="chart-wrap">
+      <div style="position:relative; height:300px;">
+        <canvas id="donut-chart" role="img"
+          aria-label="Donut chart of smartphone operating system market share across five companies.">
+          <span class="sr-only">See the data table below for the exact percentages.</span>
+        </canvas>
+      </div>
+
+      <!-- custom legend with percentages, populated by JS -->
+      <div class="legend" id="legend" aria-hidden="true"></div>
+    </div>
+
+    <p class="caption">Illustrative dataset · synthetic smartphone OS market share, five companies.</p>
+
+    <table class="sr-only">
+      <caption>Smartphone operating system market share, synthetic dataset of five companies.</caption>
+      <thead><tr><th scope="col">Company</th><th scope="col">Share</th></tr></thead>
+      <tbody id="data-table-body"></tbody>
+    </table>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <script>
+(function () {
+  "use strict";
+
+  var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  var SLOTS = dark
+    ? ["#3987e5", "#199e70", "#c98500", "#008300", "#9085e9"]
+    : ["#2a78d6", "#1baf7a", "#eda100", "#008300", "#4a3aa7"];
+
+  // ---- Dataset ----
+  var COMPANIES = [
+    { name: "Aurora OS", share: 38 },
+    { name: "Beacon OS", share: 27 },
+    { name: "Cedar OS",  share: 18 },
+    { name: "Delta OS",  share: 11 },
+    { name: "Others",    share: 6 }
+  ];
+
+  // ---- Accessible table ----
+  var rows = "";
+  COMPANIES.forEach(function (c) {
+    rows += "<tr><th scope=\"row\">" + c.name + "</th><td>" + c.share + "%</td></tr>";
+  });
+  document.getElementById("data-table-body").innerHTML = rows;
+
+  // ---- Custom legend with percentages ----
+  var legendHtml = "";
+  COMPANIES.forEach(function (c, i) {
+    legendHtml +=
+      '<div class="legend-item">' +
+      '<span class="swatch" style="background:' + SLOTS[i] + ';"></span>' +
+      '<span class="name">' + c.name + "</span>" +
+      '<span class="pct">' + c.share + "%</span>" +
+      "</div>";
+  });
+  document.getElementById("legend").innerHTML = legendHtml;
+
+  new Chart(document.getElementById("donut-chart"), {
+    type: "doughnut",
+    data: {
+      labels: COMPANIES.map(function (c) { return c.name; }),
+      datasets: [{
+        data: COMPANIES.map(function (c) { return c.share; }),
+        backgroundColor: SLOTS,
+        borderColor: dark ? "#2a2a28" : "#f5f5f3", // match surface-1 for clean separation
+        borderWidth: 2,
+        hoverOffset: 4
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: "62%",
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: dark ? "#323230" : "#ffffff",
+          titleColor: dark ? "#f0efec" : "#1e1e1c",
+          bodyColor: dark ? "#f0efec" : "#1e1e1c",
+          padding: 8, cornerRadius: 6,
+          callbacks: {
+            label: function (item) {
+              return item.label + ": " + item.parsed + "%";
+            }
+          }
+        }
+      }
+    }
+  });
+})();
+  </script>
+</body>
+</html>

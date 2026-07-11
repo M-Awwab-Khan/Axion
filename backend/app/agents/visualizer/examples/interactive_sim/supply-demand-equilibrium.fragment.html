@@ -1,0 +1,634 @@
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.0/math.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+    
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    .widget {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 1rem;
+    }
+
+    .control-group {
+      background: var(--surface-1);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      border: 0.5px solid var(--border);
+      min-width: 0;
+    }
+
+    .control-group-title {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-primary);
+      margin: 0 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 8px;
+    }
+
+    .slider-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .slider-row label {
+      font-size: 13px;
+      color: var(--text-secondary);
+      min-width: 64px;
+    }
+
+    .slider-row input[type="range"] {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .slider-row .readout {
+      font-size: 13px;
+      font-weight: 500;
+      min-width: 40px;
+      text-align: right;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 1rem;
+    }
+
+    .metric {
+      background: var(--surface-1);
+      border-radius: var(--radius);
+      padding: 1rem;
+    }
+
+    .metric.highlight {
+      border: 2px solid var(--border-accent);
+    }
+
+    .metric p { margin: 0; }
+
+    .metric .label {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .metric .value {
+      font-size: 22px;
+      font-weight: 500;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      word-break: break-all;
+    }
+
+    .metric .value.muted {
+      color: var(--text-muted);
+      font-size: 16px;
+      font-weight: 400;
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 340px;
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      padding: 12px 8px 8px;
+    }
+
+    .caption {
+      margin: 0.75rem 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .caption .error {
+      color: var(--text-danger);
+    }
+
+    .formula {
+      margin: 0.5rem 0 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 560px) {
+      .controls {
+        grid-template-columns: 1fr;
+      }
+      .metrics {
+        grid-template-columns: 1fr;
+      }
+    }
+</style>
+
+<div class="widget">
+    <h2 class="sr-only">Interactive supply and demand chart with adjustable slopes and intercepts, showing the equilibrium price and quantity.</h2>
+
+    <div class="controls">
+      <div class="control-group">
+        <p class="control-group-title"><span class="dot" id="dot-d"></span> Demand</p>
+        <div class="slider-row">
+          <label for="d-int">Intercept</label>
+          <input id="d-int" type="range" min="40" max="120" step="1" value="100" />
+          <span id="d-int-out" class="readout">100</span>
+        </div>
+        <div class="slider-row">
+          <label for="d-slope">Slope |b|</label>
+          <input id="d-slope" type="range" min="0.2" max="3" step="0.05" value="1" />
+          <span id="d-slope-out" class="readout">1.00</span>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <p class="control-group-title"><span class="dot" id="dot-s"></span> Supply</p>
+        <div class="slider-row">
+          <label for="s-int">Intercept</label>
+          <input id="s-int" type="range" min="0" max="60" step="1" value="10" />
+          <span id="s-int-out" class="readout">10</span>
+        </div>
+        <div class="slider-row">
+          <label for="s-slope">Slope d</label>
+          <input id="s-slope" type="range" min="0.2" max="3" step="0.05" value="0.8" />
+          <span id="s-slope-out" class="readout">0.80</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="metrics" aria-live="polite">
+      <div class="metric highlight">
+        <p class="label">Equilibrium price P*</p>
+        <p id="m-price" class="value">—</p>
+      </div>
+      <div class="metric highlight">
+        <p class="label">Equilibrium qty Q*</p>
+        <p id="m-qty" class="value">—</p>
+      </div>
+      <div class="metric">
+        <p class="label">Status</p>
+        <p id="m-status" class="value" style="font-size:16px;">—</p>
+      </div>
+    </div>
+
+    <div class="legend" aria-hidden="true">
+      <div class="legend-item"><span class="swatch" id="swatch-d"></span><span>Demand</span></div>
+      <div class="legend-item"><span class="swatch" id="swatch-s"></span><span>Supply</span></div>
+      <div class="legend-item"><span class="swatch" id="swatch-eq"></span><span>Equilibrium</span></div>
+    </div>
+
+    <div class="chart-wrap">
+      <canvas id="chart" role="img" aria-label="Price-quantity chart showing supply and demand lines with the equilibrium point marked.">Supply and demand chart</canvas>
+    </div>
+
+    <p id="caption" class="caption">Loading…</p>
+    <p class="formula">Demand: P = a − b Q · Supply: P = c + d Q · Equilibrium: a − b Q* = c + d Q*</p>
+  </div>
+
+  <script>
+(function () {
+  const Q_MAX = 120;
+  const P_MAX = 130;
+
+  const dIntEl = document.getElementById('d-int');
+  const dSlopeEl = document.getElementById('d-slope');
+  const sIntEl = document.getElementById('s-int');
+  const sSlopeEl = document.getElementById('s-slope');
+  const dIntOut = document.getElementById('d-int-out');
+  const dSlopeOut = document.getElementById('d-slope-out');
+  const sIntOut = document.getElementById('s-int-out');
+  const sSlopeOut = document.getElementById('s-slope-out');
+  const mPrice = document.getElementById('m-price');
+  const mQty = document.getElementById('m-qty');
+  const mStatus = document.getElementById('m-status');
+  const caption = document.getElementById('caption');
+  const canvas = document.getElementById('chart');
+
+  let chart = null;
+
+  function isDark() {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+
+  function colors() {
+    if (isDark()) {
+      return {
+        demand: '#3987e5',
+        supply: '#199e70',
+        eq: '#c98500',
+        guide: 'rgba(201,133,0,0.45)',
+        grid: 'rgba(128,128,128,0.22)',
+        text: '#a8a8a2',
+        tooltipBg: '#1e1e1c',
+        tooltipText: '#f0efec'
+      };
+    }
+    return {
+      demand: '#2a78d6',
+      supply: '#1baf7a',
+      eq: '#eda100',
+      guide: 'rgba(237,161,0,0.4)',
+      grid: 'rgba(128,128,128,0.15)',
+      text: '#6b6b66',
+      tooltipBg: '#ffffff',
+      tooltipText: '#1e1e1c'
+    };
+  }
+
+  function formatNum(v) {
+    if (v == null || !Number.isFinite(v)) return 'undefined';
+    return v.toFixed(2);
+  }
+
+  function formatPrice(v) {
+    if (v == null || !Number.isFinite(v)) return 'undefined';
+    return '$' + v.toFixed(2);
+  }
+
+  function getParams() {
+    return {
+      a: parseFloat(dIntEl.value),
+      b: parseFloat(dSlopeEl.value),
+      c: parseFloat(sIntEl.value),
+      d: parseFloat(sSlopeEl.value)
+    };
+  }
+
+  // Inverse demand: P = a - b Q
+  function demandP(Q, a, b) {
+    try {
+      if (typeof math !== 'undefined') {
+        return math.subtract(a, math.multiply(b, Q));
+      }
+      return a - b * Q;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Inverse supply: P = c + d Q
+  function supplyP(Q, c, d) {
+    try {
+      if (typeof math !== 'undefined') {
+        return math.add(c, math.multiply(d, Q));
+      }
+      return c + d * Q;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /**
+   * Equilibrium: a - b Q = c + d Q
+   * Q* = (a - c) / (b + d)
+   * P* = a - b Q*
+   */
+  function equilibrium(a, b, c, d) {
+    try {
+      if (typeof math === 'undefined') return { Q: null, P: null, reason: 'loading' };
+
+      const denom = math.add(b, d);
+      if (!(Math.abs(denom) > 1e-12)) {
+        return { Q: null, P: null, reason: 'parallel' };
+      }
+
+      const num = math.subtract(a, c);
+      const Q = math.divide(num, denom);
+      if (!Number.isFinite(Q)) return { Q: null, P: null, reason: 'invalid' };
+
+      if (Q < 0) {
+        return { Q: Q, P: null, reason: 'negative_q' };
+      }
+
+      const P = demandP(Q, a, b);
+      if (P == null || !Number.isFinite(P) || P < 0) {
+        return { Q: Q, P: P, reason: 'negative_p' };
+      }
+
+      return { Q: Q, P: P, reason: 'ok' };
+    } catch (e) {
+      return { Q: null, P: null, reason: 'error' };
+    }
+  }
+
+  function linePoints(fn, qMax, pMax) {
+    // Sample two endpoints clipped to first quadrant for a clean segment
+    const pts = [];
+    const samples = 2;
+    // Find Q range where P in [0, pMax] and Q in [0, qMax]
+    // For demand: P = a - bQ >= 0 ⇒ Q <= a/b; Q >= 0
+    // We'll just evaluate endpoints of [0, qMax] and let Chart clip visually
+    const q0 = 0;
+    const q1 = qMax;
+    const p0 = fn(q0);
+    const p1 = fn(q1);
+    if (p0 != null && Number.isFinite(p0)) pts.push({ x: q0, y: p0 });
+    if (p1 != null && Number.isFinite(p1)) pts.push({ x: q1, y: p1 });
+    return pts;
+  }
+
+  // Guides from equilibrium to axes
+  const guidesPlugin = {
+    id: 'eqGuides',
+    afterDatasetsDraw: function (ch) {
+      const eq = ch.$eq;
+      if (!eq || eq.reason !== 'ok') return;
+      const xScale = ch.scales.x;
+      const yScale = ch.scales.y;
+      const c = colors();
+      const px = xScale.getPixelForValue(eq.Q);
+      const py = yScale.getPixelForValue(eq.P);
+      const ctx = ch.ctx;
+      ctx.save();
+      ctx.strokeStyle = c.guide;
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([4, 4]);
+      // vertical to x-axis
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px, yScale.bottom);
+      ctx.stroke();
+      // horizontal to y-axis
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(xScale.left, py);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+  };
+
+  function ensureChart() {
+    const c = colors();
+    document.getElementById('dot-d').style.background = c.demand;
+    document.getElementById('dot-s').style.background = c.supply;
+    document.getElementById('swatch-d').style.background = c.demand;
+    document.getElementById('swatch-s').style.background = c.supply;
+    document.getElementById('swatch-eq').style.background = c.eq;
+
+    if (chart) {
+      chart.data.datasets[0].borderColor = c.demand;
+      chart.data.datasets[1].borderColor = c.supply;
+      chart.data.datasets[2].backgroundColor = c.eq;
+      chart.data.datasets[2].borderColor = isDark() ? '#1e1e1c' : '#ffffff';
+      chart.options.scales.x.ticks.color = c.text;
+      chart.options.scales.y.ticks.color = c.text;
+      chart.options.scales.y.grid.color = c.grid;
+      chart.options.scales.x.title.color = c.text;
+      chart.options.scales.y.title.color = c.text;
+      chart.options.plugins.tooltip.backgroundColor = c.tooltipBg;
+      chart.options.plugins.tooltip.titleColor = c.tooltipText;
+      chart.options.plugins.tooltip.bodyColor = c.tooltipText;
+      return chart;
+    }
+
+    chart = new Chart(canvas, {
+      type: 'line',
+      data: {
+        datasets: [
+          {
+            label: 'Demand',
+            data: [],
+            borderColor: c.demand,
+            backgroundColor: c.demand,
+            borderWidth: 2,
+            tension: 0,
+            pointRadius: 0,
+            pointHoverRadius: 0,
+            order: 2
+          },
+          {
+            label: 'Supply',
+            data: [],
+            borderColor: c.supply,
+            backgroundColor: c.supply,
+            borderWidth: 2,
+            tension: 0,
+            pointRadius: 0,
+            pointHoverRadius: 0,
+            order: 2
+          },
+          {
+            label: 'Equilibrium',
+            data: [],
+            showLine: false,
+            pointRadius: 8,
+            pointHoverRadius: 9,
+            backgroundColor: c.eq,
+            borderColor: isDark() ? '#1e1e1c' : '#ffffff',
+            borderWidth: 2,
+            order: 1
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        parsing: false,
+        interaction: { mode: 'nearest', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: c.tooltipBg,
+            titleColor: c.tooltipText,
+            bodyColor: c.tooltipText,
+            borderColor: isDark() ? '#3f3f3c' : '#e3e3df',
+            borderWidth: 0.5,
+            padding: 8,
+            cornerRadius: 6,
+            filter: function (item) {
+              return item.datasetIndex === 2;
+            },
+            callbacks: {
+              title: function () { return 'Equilibrium'; },
+              label: function (ctx) {
+                return ' P* = ' + formatPrice(ctx.parsed.y) + ' · Q* = ' + formatNum(ctx.parsed.x);
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            type: 'linear',
+            min: 0,
+            max: Q_MAX,
+            title: {
+              display: true,
+              text: 'Quantity Q',
+              color: c.text,
+              font: { size: 12, weight: '400' }
+            },
+            ticks: {
+              color: c.text,
+              font: { size: 11 },
+              callback: function (v) { return Number(v).toFixed(0); }
+            },
+            grid: { display: false },
+            border: { color: c.grid }
+          },
+          y: {
+            type: 'linear',
+            min: 0,
+            max: P_MAX,
+            title: {
+              display: true,
+              text: 'Price P',
+              color: c.text,
+              font: { size: 12, weight: '400' }
+            },
+            ticks: {
+              color: c.text,
+              font: { size: 11 },
+              callback: function (v) { return '$' + Number(v).toFixed(0); }
+            },
+            grid: { color: c.grid, drawTicks: false },
+            border: { color: c.grid }
+          }
+        }
+      },
+      plugins: [guidesPlugin]
+    });
+    return chart;
+  }
+
+  function render() {
+    if (typeof math === 'undefined' || typeof Chart === 'undefined') {
+      caption.textContent = 'Loading…';
+      return;
+    }
+
+    const p = getParams();
+    dIntOut.textContent = String(Math.round(p.a));
+    dSlopeOut.textContent = p.b.toFixed(2);
+    sIntOut.textContent = String(Math.round(p.c));
+    sSlopeOut.textContent = p.d.toFixed(2);
+
+    const eq = equilibrium(p.a, p.b, p.c, p.d);
+
+    if (eq.reason === 'ok') {
+      mPrice.textContent = formatPrice(eq.P);
+      mPrice.classList.remove('muted');
+      mQty.textContent = formatNum(eq.Q);
+      mQty.classList.remove('muted');
+      mStatus.textContent = 'Market clears';
+    } else {
+      mPrice.textContent = 'undefined';
+      mPrice.classList.add('muted');
+      mQty.textContent = 'undefined';
+      mQty.classList.add('muted');
+      if (eq.reason === 'parallel') mStatus.textContent = 'No intersection';
+      else if (eq.reason === 'negative_q' || eq.reason === 'negative_p') mStatus.textContent = 'Outside market';
+      else mStatus.textContent = 'No equilibrium';
+    }
+
+    const ch = ensureChart();
+    ch.$eq = eq;
+
+    ch.data.datasets[0].data = linePoints(function (Q) {
+      return demandP(Q, p.a, p.b);
+    }, Q_MAX, P_MAX);
+
+    ch.data.datasets[1].data = linePoints(function (Q) {
+      return supplyP(Q, p.c, p.d);
+    }, Q_MAX, P_MAX);
+
+    ch.data.datasets[2].data =
+      eq.reason === 'ok' ? [{ x: eq.Q, y: eq.P }] : [];
+
+    ch.update('none');
+
+    if (eq.reason === 'ok') {
+      caption.textContent =
+        'Equilibrium at P* = ' + formatPrice(eq.P) +
+        ' and Q* = ' + formatNum(eq.Q) +
+        ' · raise demand intercept to shift demand up · raise supply intercept to shift supply up';
+    } else if (eq.reason === 'parallel') {
+      caption.innerHTML = '<span class="error">Curves are parallel — no unique equilibrium.</span>';
+    } else if (eq.reason === 'negative_q' || eq.reason === 'negative_p') {
+      caption.innerHTML = '<span class="error">Intersection is outside the first quadrant — no positive market equilibrium.</span>';
+    } else {
+      caption.innerHTML = '<span class="error">Unable to compute equilibrium for these parameters.</span>';
+    }
+  }
+
+  [dIntEl, dSlopeEl, sIntEl, sSlopeEl].forEach(function (el) {
+    el.addEventListener('input', render);
+  });
+
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+    if (chart) {
+      chart.destroy();
+      chart = null;
+    }
+    render();
+  });
+
+  function boot() {
+    if (typeof math === 'undefined' || typeof Chart === 'undefined') {
+      caption.textContent = 'Loading…';
+      setTimeout(boot, 50);
+      return;
+    }
+    render();
+  }
+  boot();
+})();
+  </script>

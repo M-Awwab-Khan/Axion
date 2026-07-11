@@ -1,0 +1,812 @@
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.0/math.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+    
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    .widget {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 1rem;
+    }
+
+    .field-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .field-row label {
+      font-size: 14px;
+      color: var(--text-secondary);
+      min-width: 110px;
+    }
+
+    .field-row select {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 12px;
+      border-radius: var(--radius);
+      border: 0.5px solid var(--border);
+      background: var(--surface-1);
+      color: var(--text-primary);
+      font-size: 14px;
+      font-family: inherit;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 0;
+    }
+
+    .slider-row label {
+      font-size: 14px;
+      color: var(--text-secondary);
+      min-width: 110px;
+    }
+
+    .slider-row input[type="range"] {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .slider-row .readout {
+      font-size: 14px;
+      font-weight: 500;
+      min-width: 40px;
+      text-align: right;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      padding: 8px 16px;
+      border-radius: var(--radius);
+      border: none;
+      background: var(--text-accent);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    button.secondary {
+      background: var(--surface-1);
+      color: var(--text-primary);
+      border: 0.5px solid var(--border);
+    }
+
+    button:focus-visible {
+      outline: 1.5px solid var(--border-accent);
+      outline-offset: 2px;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 1rem;
+    }
+
+    .metric {
+      background: var(--surface-1);
+      border-radius: var(--radius);
+      padding: 1rem;
+    }
+
+    .metric p { margin: 0; }
+
+    .metric .label {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .metric .value {
+      font-size: 20px;
+      font-weight: 500;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      word-break: break-all;
+    }
+
+    .panels {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr;
+      gap: 12px;
+    }
+
+    .panel {
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      padding: 10px 8px 8px;
+    }
+
+    .panel-title {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin: 0 0 6px 8px;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 220px;
+    }
+
+    .chart-wrap.tall {
+      height: 280px;
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin: 0 0 0.5rem 8px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .swatch.line {
+      height: 3px;
+      width: 16px;
+      border-radius: 1px;
+    }
+
+    .caption {
+      margin: 0.75rem 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .hint {
+      margin: 0.5rem 0 0;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 600px) {
+      .metrics {
+        grid-template-columns: 1fr 1fr;
+      }
+      .panels {
+        grid-template-columns: 1fr;
+      }
+    }
+</style>
+
+<div class="widget">
+    <h2 class="sr-only">Interactive Central Limit Theorem sampler. Choose a population shape and sample size, draw repeated samples, and watch the histogram of sample means approach a normal distribution.</h2>
+
+    <div class="controls">
+      <div class="field-row">
+        <label for="dist">Population</label>
+        <select id="dist">
+          <option value="uniform">Uniform</option>
+          <option value="skewed" selected>Skewed (exponential)</option>
+          <option value="bimodal">Bimodal</option>
+        </select>
+      </div>
+      <div class="slider-row">
+        <label for="n">Sample size n</label>
+        <input id="n" type="range" min="1" max="50" step="1" value="10" />
+        <span id="n-out" class="readout">10</span>
+      </div>
+      <div class="btn-row">
+        <button type="button" id="btn-draw">Draw samples</button>
+        <button type="button" id="btn-many" class="secondary">Draw 200</button>
+        <button type="button" id="btn-reset" class="secondary">Reset</button>
+      </div>
+    </div>
+
+    <div class="metrics" aria-live="polite">
+      <div class="metric">
+        <p class="label">Means collected</p>
+        <p id="m-count" class="value">0</p>
+      </div>
+      <div class="metric">
+        <p class="label">Mean of means</p>
+        <p id="m-mean" class="value">—</p>
+      </div>
+      <div class="metric">
+        <p class="label">SD of means</p>
+        <p id="m-sd" class="value">—</p>
+      </div>
+      <div class="metric">
+        <p class="label">Theory σ/√n</p>
+        <p id="m-se" class="value">—</p>
+      </div>
+    </div>
+
+    <div class="panels">
+      <div class="panel">
+        <p class="panel-title">Population (sketch)</p>
+        <div class="chart-wrap">
+          <canvas id="pop-chart" role="img" aria-label="Sketch of the selected population distribution.">Population</canvas>
+        </div>
+      </div>
+      <div class="panel">
+        <p class="panel-title">Sampling distribution of the mean</p>
+        <div class="legend" aria-hidden="true">
+          <div class="legend-item"><span class="swatch" id="swatch-hist"></span><span>Sample means</span></div>
+          <div class="legend-item"><span class="swatch line" id="swatch-norm"></span><span>Normal N(μ, σ²/n)</span></div>
+        </div>
+        <div class="chart-wrap tall">
+          <canvas id="means-chart" role="img" aria-label="Histogram of sample means that builds up as you draw samples.">Sample means histogram</canvas>
+        </div>
+      </div>
+    </div>
+
+    <p id="caption" class="caption">Loading…</p>
+    <p class="hint">Each click draws 25 random samples of size n, records each sample mean, and updates the histogram. Larger n → tighter, more normal shape.</p>
+  </div>
+
+  <script>
+(function () {
+  const DRAWS_PER_CLICK = 25;
+  const BIN_COUNT = 24;
+
+  const distEl = document.getElementById('dist');
+  const nEl = document.getElementById('n');
+  const nOut = document.getElementById('n-out');
+  const btnDraw = document.getElementById('btn-draw');
+  const btnMany = document.getElementById('btn-many');
+  const btnReset = document.getElementById('btn-reset');
+  const mCount = document.getElementById('m-count');
+  const mMean = document.getElementById('m-mean');
+  const mSd = document.getElementById('m-sd');
+  const mSe = document.getElementById('m-se');
+  const caption = document.getElementById('caption');
+  const popCanvas = document.getElementById('pop-chart');
+  const meansCanvas = document.getElementById('means-chart');
+
+  let sampleMeans = [];
+  let popChart = null;
+  let meansChart = null;
+
+  // Population specs: sample() draws one observation; mu, sigma theoretical
+  const POPS = {
+    uniform: {
+      label: 'uniform on [0, 10]',
+      mu: 5,
+      sigma: Math.sqrt(100 / 12), // (b-a)^2/12
+      sample: function () {
+        return Math.random() * 10;
+      },
+      // density sketch points on [0,10]
+      density: function () {
+        const xs = [];
+        const ys = [];
+        for (let i = 0; i <= 50; i++) {
+          const x = (10 * i) / 50;
+          xs.push(x);
+          ys.push(0.1); // 1/10
+        }
+        return { xs: xs, ys: ys, xmin: 0, xmax: 10 };
+      }
+    },
+    skewed: {
+      label: 'exponential (λ = 0.5)',
+      // Exp(λ): mean 1/λ, var 1/λ²
+      mu: 2,
+      sigma: 2,
+      sample: function () {
+        // inverse CDF: -ln(1-U)/λ
+        const u = Math.random();
+        return -Math.log(1 - u) / 0.5;
+      },
+      density: function () {
+        const xs = [];
+        const ys = [];
+        const lambda = 0.5;
+        for (let i = 0; i <= 60; i++) {
+          const x = (12 * i) / 60;
+          xs.push(x);
+          ys.push(lambda * Math.exp(-lambda * x));
+        }
+        return { xs: xs, ys: ys, xmin: 0, xmax: 12 };
+      }
+    },
+    bimodal: {
+      label: 'mixture of two normals',
+      // 0.5 N(2,1) + 0.5 N(8,1)
+      // mu = 5, var = 0.5*((2-5)^2+1) + 0.5*((8-5)^2+1) = 0.5*10 + 0.5*10 = 10, sigma=√10
+      mu: 5,
+      sigma: Math.sqrt(10),
+      sample: function () {
+        const u = Math.random();
+        const z = boxMuller();
+        if (u < 0.5) return 2 + z;
+        return 8 + z;
+      },
+      density: function () {
+        const xs = [];
+        const ys = [];
+        for (let i = 0; i <= 80; i++) {
+          const x = -1 + (12 * i) / 80;
+          xs.push(x);
+          const d1 = normalPdf(x, 2, 1);
+          const d2 = normalPdf(x, 8, 1);
+          ys.push(0.5 * d1 + 0.5 * d2);
+        }
+        return { xs: xs, ys: ys, xmin: -1, xmax: 11 };
+      }
+    }
+  };
+
+  function boxMuller() {
+    let u = 0;
+    let v = 0;
+    while (u === 0) u = Math.random();
+    while (v === 0) v = Math.random();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+
+  function normalPdf(x, mu, sigma) {
+    const z = (x - mu) / sigma;
+    return Math.exp(-0.5 * z * z) / (sigma * Math.sqrt(2 * Math.PI));
+  }
+
+  function isDark() {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+
+  function colors() {
+    if (isDark()) {
+      return {
+        pop: '#3987e5',
+        hist: '#3987e5',
+        norm: '#c98500',
+        grid: 'rgba(128,128,128,0.22)',
+        text: '#a8a8a2',
+        tooltipBg: '#1e1e1c',
+        tooltipText: '#f0efec'
+      };
+    }
+    return {
+      pop: '#2a78d6',
+      hist: '#2a78d6',
+      norm: '#eda100',
+      grid: 'rgba(128,128,128,0.15)',
+      text: '#6b6b66',
+      tooltipBg: '#ffffff',
+      tooltipText: '#1e1e1c'
+    };
+  }
+
+  function formatNum(v) {
+    if (v == null || !Number.isFinite(v)) return 'undefined';
+    return v.toFixed(2);
+  }
+
+  function currentPop() {
+    return POPS[distEl.value] || POPS.skewed;
+  }
+
+  function sampleMean(n, pop) {
+    let sum = 0;
+    for (let i = 0; i < n; i++) {
+      sum += pop.sample();
+    }
+    if (typeof math !== 'undefined') {
+      return math.divide(sum, n);
+    }
+    return sum / n;
+  }
+
+  function mean(arr) {
+    if (!arr.length) return null;
+    if (typeof math !== 'undefined') {
+      return math.mean(arr);
+    }
+    let s = 0;
+    for (let i = 0; i < arr.length; i++) s += arr[i];
+    return s / arr.length;
+  }
+
+  function sampleSd(arr) {
+    if (arr.length < 2) return null;
+    if (typeof math !== 'undefined') {
+      return math.std(arr, 'uncorrected');
+    }
+    const m = mean(arr);
+    let ss = 0;
+    for (let i = 0; i < arr.length; i++) {
+      const d = arr[i] - m;
+      ss += d * d;
+    }
+    return Math.sqrt(ss / arr.length);
+  }
+
+  function histogram(values, xmin, xmax, bins) {
+    const counts = new Array(bins).fill(0);
+    const width = (xmax - xmin) / bins;
+    if (!(width > 0)) return { labels: [], counts: [], centers: [], width: 0, density: [] };
+    for (let i = 0; i < values.length; i++) {
+      let v = values[i];
+      if (v < xmin) v = xmin;
+      if (v >= xmax) v = xmax - 1e-12;
+      const idx = Math.min(bins - 1, Math.floor((v - xmin) / width));
+      counts[idx] += 1;
+    }
+    const labels = [];
+    const centers = [];
+    const density = [];
+    const n = values.length || 1;
+    for (let i = 0; i < bins; i++) {
+      const lo = xmin + i * width;
+      const mid = lo + width / 2;
+      centers.push(mid);
+      labels.push(mid.toFixed(1));
+      density.push(counts[i] / (n * width));
+    }
+    return { labels: labels, counts: counts, centers: centers, width: width, density: density };
+  }
+
+  function domainForMeans(pop, n) {
+    // Show roughly μ ± 4 σ/√n, but with a floor width so early samples fit
+    const se = pop.sigma / Math.sqrt(n);
+    const half = Math.max(4 * se, 1.2);
+    return { xmin: pop.mu - half, xmax: pop.mu + half };
+  }
+
+  function chartDefaults(c) {
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: c.tooltipBg,
+          titleColor: c.tooltipText,
+          bodyColor: c.tooltipText,
+          borderColor: isDark() ? '#3f3f3c' : '#e3e3df',
+          borderWidth: 0.5,
+          padding: 8,
+          cornerRadius: 6
+        }
+      }
+    };
+  }
+
+  function ensurePopChart() {
+    const c = colors();
+    const pop = currentPop();
+    const dens = pop.density();
+
+    if (popChart) {
+      popChart.data.labels = dens.xs.map(function (x) { return x.toFixed(1); });
+      popChart.data.datasets[0].data = dens.ys;
+      popChart.data.datasets[0].borderColor = c.pop;
+      popChart.data.datasets[0].backgroundColor = c.pop;
+      popChart.options.scales.x.ticks.color = c.text;
+      popChart.options.scales.y.ticks.color = c.text;
+      popChart.options.scales.y.grid.color = c.grid;
+      popChart.update('none');
+      return;
+    }
+
+    popChart = new Chart(popCanvas, {
+      type: 'line',
+      data: {
+        labels: dens.xs.map(function (x) { return x.toFixed(1); }),
+        datasets: [{
+          data: dens.ys,
+          borderColor: c.pop,
+          backgroundColor: c.pop,
+          borderWidth: 2,
+          tension: 0.3,
+          pointRadius: 0,
+          fill: false
+        }]
+      },
+      options: Object.assign(chartDefaults(c), {
+        scales: {
+          x: {
+            ticks: {
+              color: c.text,
+              font: { size: 10 },
+              maxTicksLimit: 6,
+              callback: function (val, i) {
+                // show only a few
+                return i % 10 === 0 ? this.getLabelForValue(val) : '';
+              }
+            },
+            grid: { display: false },
+            border: { color: c.grid }
+          },
+          y: {
+            ticks: { color: c.text, font: { size: 10 }, maxTicksLimit: 4 },
+            grid: { color: c.grid, drawTicks: false },
+            border: { color: c.grid },
+            beginAtZero: true,
+            title: {
+              display: true,
+              text: 'Density',
+              color: c.text,
+              font: { size: 11, weight: '400' }
+            }
+          }
+        }
+      })
+    });
+  }
+
+  function ensureMeansChart() {
+    const c = colors();
+    document.getElementById('swatch-hist').style.background = c.hist;
+    document.getElementById('swatch-norm').style.background = c.norm;
+
+    const pop = currentPop();
+    const n = parseInt(nEl.value, 10);
+    const domain = domainForMeans(pop, n);
+    const hist = histogram(sampleMeans, domain.xmin, domain.xmax, BIN_COUNT);
+
+    // Normal overlay density at bin centers
+    const se = pop.sigma / Math.sqrt(Math.max(n, 1));
+    const normYs = hist.centers.map(function (x) {
+      return normalPdf(x, pop.mu, se);
+    });
+
+    if (meansChart) {
+      meansChart.data.labels = hist.labels;
+      meansChart.data.datasets[0].data = hist.density;
+      meansChart.data.datasets[0].backgroundColor = c.hist;
+      meansChart.data.datasets[0].borderColor = c.hist;
+      meansChart.data.datasets[1].data = normYs;
+      meansChart.data.datasets[1].borderColor = c.norm;
+      meansChart.options.scales.x.ticks.color = c.text;
+      meansChart.options.scales.y.ticks.color = c.text;
+      meansChart.options.scales.y.grid.color = c.grid;
+      meansChart.options.plugins.tooltip.backgroundColor = c.tooltipBg;
+      meansChart.options.plugins.tooltip.titleColor = c.tooltipText;
+      meansChart.options.plugins.tooltip.bodyColor = c.tooltipText;
+      meansChart.update('none');
+      return;
+    }
+
+    meansChart = new Chart(meansCanvas, {
+      type: 'bar',
+      data: {
+        labels: hist.labels,
+        datasets: [
+          {
+            type: 'bar',
+            label: 'Density',
+            data: hist.density,
+            backgroundColor: c.hist,
+            borderColor: c.hist,
+            borderWidth: 0,
+            borderRadius: 2,
+            borderSkipped: false,
+            maxBarThickness: 24,
+            order: 2
+          },
+          {
+            type: 'line',
+            label: 'Normal',
+            data: [],
+            borderColor: c.norm,
+            backgroundColor: c.norm,
+            borderWidth: 2,
+            tension: 0.3,
+            pointRadius: 0,
+            order: 1
+          }
+        ]
+      },
+      options: Object.assign(chartDefaults(c), {
+        scales: {
+          x: {
+            ticks: {
+              color: c.text,
+              font: { size: 10 },
+              maxTicksLimit: 8,
+              callback: function (val, i, ticks) {
+                const label = this.getLabelForValue(val);
+                return i % 3 === 0 ? label : '';
+              }
+            },
+            grid: { display: false },
+            border: { color: c.grid },
+            title: {
+              display: true,
+              text: 'Sample mean',
+              color: c.text,
+              font: { size: 11, weight: '400' }
+            }
+          },
+          y: {
+            beginAtZero: true,
+            ticks: {
+              color: c.text,
+              font: { size: 10 },
+              maxTicksLimit: 5,
+              callback: function (v) { return Number(v).toFixed(2); }
+            },
+            grid: { color: c.grid, drawTicks: false },
+            border: { color: c.grid },
+            title: {
+              display: true,
+              text: 'Density',
+              color: c.text,
+              font: { size: 11, weight: '400' }
+            }
+          }
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: c.tooltipBg,
+            titleColor: c.tooltipText,
+            bodyColor: c.tooltipText,
+            borderColor: isDark() ? '#3f3f3c' : '#e3e3df',
+            borderWidth: 0.5,
+            padding: 8,
+            cornerRadius: 6,
+            callbacks: {
+              title: function (items) {
+                return 'Mean ≈ ' + (items[0] && items[0].label);
+              },
+              label: function (ctx) {
+                if (ctx.datasetIndex === 0) {
+                  return ' Density ' + formatNum(ctx.parsed.y);
+                }
+                return ' Normal ' + formatNum(ctx.parsed.y);
+              }
+            }
+          }
+        }
+      })
+    });
+    // set normal after create
+    meansChart.data.datasets[1].data = normYs;
+    meansChart.update('none');
+  }
+
+  function render() {
+    if (typeof math === 'undefined' || typeof Chart === 'undefined') {
+      caption.textContent = 'Loading…';
+      return;
+    }
+
+    const n = parseInt(nEl.value, 10);
+    nOut.textContent = String(n);
+    const pop = currentPop();
+    const se = pop.sigma / Math.sqrt(Math.max(n, 1));
+
+    mCount.textContent = String(sampleMeans.length);
+    const m = mean(sampleMeans);
+    const sd = sampleSd(sampleMeans);
+    mMean.textContent = m == null ? '—' : formatNum(m);
+    mSd.textContent = sd == null ? '—' : formatNum(sd);
+    mSe.textContent = formatNum(se);
+
+    ensurePopChart();
+    ensureMeansChart();
+
+    if (sampleMeans.length === 0) {
+      caption.textContent =
+        'Population: ' + pop.label +
+        ' · μ = ' + formatNum(pop.mu) +
+        ' · σ = ' + formatNum(pop.sigma) +
+        ' · click “Draw samples” to build the sampling distribution';
+      return;
+    }
+
+    const close =
+      m != null && Math.abs(m - pop.mu) < 0.5 * se + 0.15
+        ? 'mean of means near μ'
+        : 'still settling toward μ';
+
+    caption.textContent =
+      sampleMeans.length + ' sample means · n = ' + n +
+      ' · mean of means = ' + formatNum(m) + ' (μ = ' + formatNum(pop.mu) + ')' +
+      ' · SD = ' + formatNum(sd) + ' vs σ/√n = ' + formatNum(se) +
+      ' · ' + close;
+  }
+
+  function drawBatch(count) {
+    if (typeof math === 'undefined') return;
+    const n = parseInt(nEl.value, 10);
+    const pop = currentPop();
+    for (let i = 0; i < count; i++) {
+      const xbar = sampleMean(n, pop);
+      if (Number.isFinite(xbar)) sampleMeans.push(xbar);
+    }
+    // Cap memory
+    if (sampleMeans.length > 5000) {
+      sampleMeans = sampleMeans.slice(sampleMeans.length - 5000);
+    }
+    render();
+  }
+
+  function resetMeans() {
+    sampleMeans = [];
+    // rebuild means chart domain for new n/dist
+    if (meansChart) {
+      meansChart.destroy();
+      meansChart = null;
+    }
+    render();
+  }
+
+  distEl.addEventListener('change', function () {
+    if (popChart) {
+      popChart.destroy();
+      popChart = null;
+    }
+    resetMeans();
+  });
+
+  nEl.addEventListener('input', function () {
+    // Changing n invalidates old means (different sampling distribution)
+    resetMeans();
+  });
+
+  btnDraw.addEventListener('click', function () {
+    drawBatch(DRAWS_PER_CLICK);
+  });
+
+  btnMany.addEventListener('click', function () {
+    drawBatch(200);
+  });
+
+  btnReset.addEventListener('click', resetMeans);
+
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+    if (popChart) { popChart.destroy(); popChart = null; }
+    if (meansChart) { meansChart.destroy(); meansChart = null; }
+    render();
+  });
+
+  function boot() {
+    if (typeof math === 'undefined' || typeof Chart === 'undefined') {
+      caption.textContent = 'Loading…';
+      setTimeout(boot, 50);
+      return;
+    }
+    render();
+  }
+  boot();
+})();
+  </script>

@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Compound interest vs. simple interest</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.0/math.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    :root {
+      --surface-0: transparent;
+      --surface-1: #f5f5f3;
+      --surface-2: #ffffff;
+      --text-primary: #1e1e1c;
+      --text-secondary: #6b6b66;
+      --text-muted: #9c9c96;
+      --border: #e3e3df;
+      --border-strong: #c4c4be;
+      --border-accent: #2a78d6;
+      --bg-accent: #e8f1fb;
+      --text-accent: #2a78d6;
+      --bg-danger: #fceaea;
+      --text-danger: #d03b3b;
+      --bg-success: #e6f7e6;
+      --text-success: #0ca30c;
+      --bg-warning: #fff6e0;
+      --text-warning: #c98500;
+      --radius: 8px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface-0: transparent;
+        --surface-1: #2a2a28;
+        --surface-2: #323230;
+        --text-primary: #f0efec;
+        --text-secondary: #a8a8a2;
+        --text-muted: #7a7a74;
+        --border: #3f3f3c;
+        --border-strong: #555552;
+        --border-accent: #3987e5;
+        --bg-accent: #1a2a3d;
+        --text-accent: #3987e5;
+        --bg-danger: #3d2222;
+        --text-danger: #e66767;
+        --bg-success: #1a2e1a;
+        --text-success: #0ca30c;
+        --bg-warning: #3d3520;
+        --text-warning: #c98500;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 1rem;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 1.7;
+      color: var(--text-primary);
+      background: var(--surface-0);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    .widget {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 1rem;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 0;
+    }
+
+    .slider-row label {
+      font-size: 14px;
+      color: var(--text-secondary);
+      min-width: 110px;
+    }
+
+    .slider-row input[type="range"] {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .slider-row .readout {
+      font-size: 14px;
+      font-weight: 500;
+      min-width: 72px;
+      text-align: right;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 1rem;
+    }
+
+    .metric {
+      background: var(--surface-1);
+      border-radius: var(--radius);
+      padding: 1rem;
+    }
+
+    .metric.highlight {
+      border: 2px solid var(--border-accent);
+    }
+
+    .metric p { margin: 0; }
+
+    .metric .label {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .metric .value {
+      font-size: 22px;
+      font-weight: 500;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      word-break: break-all;
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 320px;
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      padding: 12px 8px 8px;
+    }
+
+    .caption {
+      margin: 0.75rem 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .formula {
+      margin: 0.5rem 0 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 520px) {
+      .metrics {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="widget">
+    <h2 class="sr-only">Interactive comparison of compound versus simple interest growth with sliders for principal, rate, and years, and a line chart of balances over time.</h2>
+
+    <div class="controls">
+      <div class="slider-row">
+        <label for="principal">Principal</label>
+        <input id="principal" type="range" min="500" max="50000" step="500" value="10000" />
+        <span id="principal-out" class="readout">$10,000</span>
+      </div>
+      <div class="slider-row">
+        <label for="rate">Interest rate</label>
+        <input id="rate" type="range" min="0.5" max="15" step="0.1" value="5" />
+        <span id="rate-out" class="readout">5.0%</span>
+      </div>
+      <div class="slider-row">
+        <label for="years">Years</label>
+        <input id="years" type="range" min="1" max="40" step="1" value="15" />
+        <span id="years-out" class="readout">15</span>
+      </div>
+    </div>
+
+    <div class="metrics" aria-live="polite">
+      <div class="metric">
+        <p class="label">Simple final</p>
+        <p id="m-simple" class="value">—</p>
+      </div>
+      <div class="metric highlight">
+        <p class="label">Compound final</p>
+        <p id="m-compound" class="value">—</p>
+      </div>
+      <div class="metric">
+        <p class="label">Extra from compounding</p>
+        <p id="m-diff" class="value">—</p>
+      </div>
+    </div>
+
+    <div class="legend" aria-hidden="true">
+      <div class="legend-item"><span class="swatch" id="swatch-compound"></span><span>Compound</span></div>
+      <div class="legend-item"><span class="swatch" id="swatch-simple"></span><span>Simple</span></div>
+    </div>
+
+    <div class="chart-wrap">
+      <canvas id="chart" role="img" aria-label="Line chart comparing compound and simple interest balance over years.">Interest growth chart</canvas>
+    </div>
+
+    <p id="caption" class="caption">Loading…</p>
+    <p class="formula">Simple: P(1 + r t) · Compound (annual): P(1 + r)^t</p>
+  </div>
+
+  <script>
+(function () {
+  const principalEl = document.getElementById('principal');
+  const rateEl = document.getElementById('rate');
+  const yearsEl = document.getElementById('years');
+  const principalOut = document.getElementById('principal-out');
+  const rateOut = document.getElementById('rate-out');
+  const yearsOut = document.getElementById('years-out');
+  const mSimple = document.getElementById('m-simple');
+  const mCompound = document.getElementById('m-compound');
+  const mDiff = document.getElementById('m-diff');
+  const caption = document.getElementById('caption');
+  const canvas = document.getElementById('chart');
+
+  let chart = null;
+
+  function isDark() {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+
+  function colors() {
+    if (isDark()) {
+      return {
+        compound: '#3987e5',
+        simple: '#199e70',
+        grid: 'rgba(128,128,128,0.22)',
+        text: '#a8a8a2',
+        tooltipBg: '#1e1e1c',
+        tooltipText: '#f0efec'
+      };
+    }
+    return {
+      compound: '#2a78d6',
+      simple: '#1baf7a',
+      grid: 'rgba(128,128,128,0.15)',
+      text: '#6b6b66',
+      tooltipBg: '#ffffff',
+      tooltipText: '#1e1e1c'
+    };
+  }
+
+  function formatMoney(v) {
+    if (v == null || !Number.isFinite(v)) return 'undefined';
+    const rounded = Math.round(v * 100) / 100;
+    return '$' + rounded.toLocaleString('en-US', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0
+    });
+  }
+
+  function formatMoneyExact(v) {
+    if (v == null || !Number.isFinite(v)) return 'undefined';
+    return '$' + v.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+
+  function formatPrincipal(v) {
+    return '$' + Math.round(v).toLocaleString('en-US');
+  }
+
+  function simpleBalance(P, r, t) {
+    // A = P (1 + r t)
+    try {
+      if (typeof math !== 'undefined') {
+        return math.multiply(P, math.add(1, math.multiply(r, t)));
+      }
+      return P * (1 + r * t);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function compoundBalance(P, r, t) {
+    // A = P (1 + r)^t  (annual compounding)
+    try {
+      if (typeof math !== 'undefined') {
+        return math.multiply(P, math.pow(math.add(1, r), t));
+      }
+      return P * Math.pow(1 + r, t);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function safeNum(v) {
+    return v != null && Number.isFinite(v) ? v : null;
+  }
+
+  function buildSeries(P, r, nYears) {
+    const labels = [];
+    const simple = [];
+    const compound = [];
+    for (let t = 0; t <= nYears; t++) {
+      labels.push(String(t));
+      simple.push(safeNum(simpleBalance(P, r, t)));
+      compound.push(safeNum(compoundBalance(P, r, t)));
+    }
+    return { labels: labels, simple: simple, compound: compound };
+  }
+
+  function ensureChart() {
+    const c = colors();
+    document.getElementById('swatch-compound').style.background = c.compound;
+    document.getElementById('swatch-simple').style.background = c.simple;
+
+    if (chart) {
+      chart.options.scales.x.ticks.color = c.text;
+      chart.options.scales.y.ticks.color = c.text;
+      chart.options.scales.y.grid.color = c.grid;
+      chart.options.scales.x.title.color = c.text;
+      chart.options.scales.y.title.color = c.text;
+      chart.options.plugins.tooltip.backgroundColor = c.tooltipBg;
+      chart.options.plugins.tooltip.titleColor = c.tooltipText;
+      chart.options.plugins.tooltip.bodyColor = c.tooltipText;
+      chart.options.plugins.tooltip.borderColor = isDark() ? '#3f3f3c' : '#e3e3df';
+      chart.data.datasets[0].borderColor = c.compound;
+      chart.data.datasets[1].borderColor = c.simple;
+      return chart;
+    }
+
+    chart = new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: 'Compound',
+            data: [],
+            borderColor: c.compound,
+            backgroundColor: c.compound,
+            borderWidth: 2,
+            tension: 0.3,
+            pointRadius: 0,
+            pointHoverRadius: 4
+          },
+          {
+            label: 'Simple',
+            data: [],
+            borderColor: c.simple,
+            backgroundColor: c.simple,
+            borderWidth: 2,
+            tension: 0,
+            pointRadius: 0,
+            pointHoverRadius: 4
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: c.tooltipBg,
+            titleColor: c.tooltipText,
+            bodyColor: c.tooltipText,
+            borderColor: isDark() ? '#3f3f3c' : '#e3e3df',
+            borderWidth: 0.5,
+            padding: 8,
+            cornerRadius: 6,
+            displayColors: true,
+            callbacks: {
+              title: function (items) {
+                const y = items[0] && items[0].label;
+                return y === '1' ? 'Year 1' : 'Year ' + y;
+              },
+              label: function (ctx) {
+                const v = ctx.parsed.y;
+                return ' ' + ctx.dataset.label + ': ' + formatMoneyExact(v);
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            title: {
+              display: true,
+              text: 'Years',
+              color: c.text,
+              font: { size: 12, weight: '400' }
+            },
+            ticks: {
+              color: c.text,
+              maxTicksLimit: 12,
+              font: { size: 11 }
+            },
+            grid: { display: false },
+            border: { color: c.grid }
+          },
+          y: {
+            title: {
+              display: true,
+              text: 'Balance',
+              color: c.text,
+              font: { size: 12, weight: '400' }
+            },
+            ticks: {
+              color: c.text,
+              font: { size: 11 },
+              callback: function (v) {
+                if (Math.abs(v) >= 1000) {
+                  return '$' + (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 'k';
+                }
+                return '$' + v;
+              }
+            },
+            grid: {
+              color: c.grid,
+              drawTicks: false
+            },
+            border: { color: c.grid },
+            beginAtZero: true
+          }
+        }
+      }
+    });
+    return chart;
+  }
+
+  function render() {
+    if (typeof math === 'undefined' || typeof Chart === 'undefined') {
+      caption.textContent = 'Loading…';
+      return;
+    }
+
+    const P = parseFloat(principalEl.value);
+    const ratePct = parseFloat(rateEl.value);
+    const nYears = parseInt(yearsEl.value, 10);
+    const r = ratePct / 100;
+
+    principalOut.textContent = formatPrincipal(P);
+    rateOut.textContent = ratePct.toFixed(1) + '%';
+    yearsOut.textContent = String(nYears);
+
+    const series = buildSeries(P, r, nYears);
+    const simpleFinal = series.simple[nYears];
+    const compoundFinal = series.compound[nYears];
+    const diff =
+      simpleFinal != null && compoundFinal != null
+        ? compoundFinal - simpleFinal
+        : null;
+
+    mSimple.textContent = formatMoney(simpleFinal);
+    mCompound.textContent = formatMoney(compoundFinal);
+    mDiff.textContent = diff == null ? 'undefined' : formatMoney(diff);
+
+    const ch = ensureChart();
+    ch.data.labels = series.labels;
+    ch.data.datasets[0].data = series.compound;
+    ch.data.datasets[1].data = series.simple;
+
+    // Show points when few years for readability
+    const showPts = nYears <= 12;
+    ch.data.datasets[0].pointRadius = showPts ? 3 : 0;
+    ch.data.datasets[1].pointRadius = showPts ? 3 : 0;
+
+    ch.update('none');
+
+    if (diff == null) {
+      caption.textContent = 'Unable to compute balances for these inputs.';
+      return;
+    }
+
+    const gainPct = P > 0 ? (diff / P) * 100 : 0;
+    caption.textContent =
+      'After ' + nYears + ' years at ' + ratePct.toFixed(1) + '%' +
+      ', compound finishes at ' + formatMoney(compoundFinal) +
+      ' vs simple ' + formatMoney(simpleFinal) +
+      ' · compounding adds ' + formatMoney(diff) +
+      ' (' + gainPct.toFixed(1) + '% of principal)';
+  }
+
+  [principalEl, rateEl, yearsEl].forEach(function (el) {
+    el.addEventListener('input', render);
+  });
+
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+    if (chart) {
+      chart.destroy();
+      chart = null;
+    }
+    render();
+  });
+
+  function boot() {
+    if (typeof math === 'undefined' || typeof Chart === 'undefined') {
+      caption.textContent = 'Loading…';
+      setTimeout(boot, 50);
+      return;
+    }
+    render();
+  }
+  boot();
+})();
+  </script>
+</body>
+</html>

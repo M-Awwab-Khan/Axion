@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>pH / titration curve</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.0/math.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    :root {
+      --surface-0: transparent;
+      --surface-1: #f5f5f3;
+      --surface-2: #ffffff;
+      --text-primary: #1e1e1c;
+      --text-secondary: #6b6b66;
+      --text-muted: #9c9c96;
+      --border: #e3e3df;
+      --border-strong: #c4c4be;
+      --border-accent: #2a78d6;
+      --bg-accent: #e8f1fb;
+      --text-accent: #2a78d6;
+      --bg-danger: #fceaea;
+      --text-danger: #d03b3b;
+      --bg-success: #e6f7e6;
+      --text-success: #0ca30c;
+      --bg-warning: #fff6e0;
+      --text-warning: #c98500;
+      --radius: 8px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface-0: transparent;
+        --surface-1: #2a2a28;
+        --surface-2: #323230;
+        --text-primary: #f0efec;
+        --text-secondary: #a8a8a2;
+        --text-muted: #7a7a74;
+        --border: #3f3f3c;
+        --border-strong: #555552;
+        --border-accent: #3987e5;
+        --bg-accent: #1a2a3d;
+        --text-accent: #3987e5;
+        --bg-danger: #3d2222;
+        --text-danger: #e66767;
+        --bg-success: #1a2e1a;
+        --text-success: #0ca30c;
+        --bg-warning: #3d3520;
+        --text-warning: #c98500;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 1rem;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 1.7;
+      color: var(--text-primary);
+      background: var(--surface-0);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    .widget {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .setup {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin: 0 0 1rem;
+      line-height: 1.5;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 1rem;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 0;
+    }
+
+    .slider-row label {
+      font-size: 14px;
+      color: var(--text-secondary);
+      min-width: 120px;
+    }
+
+    .slider-row input[type="range"] {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .slider-row .readout {
+      font-size: 14px;
+      font-weight: 500;
+      min-width: 64px;
+      text-align: right;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 1rem;
+    }
+
+    .metric {
+      background: var(--surface-1);
+      border-radius: var(--radius);
+      padding: 1rem;
+    }
+
+    .metric.highlight {
+      border: 2px solid var(--border-accent);
+    }
+
+    .metric p { margin: 0; }
+
+    .metric .label {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .metric .value {
+      font-size: 22px;
+      font-weight: 500;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      word-break: break-all;
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .swatch.line {
+      height: 3px;
+      width: 16px;
+      border-radius: 1px;
+    }
+
+    .swatch.dash {
+      height: 0;
+      width: 16px;
+      border-top: 2px dashed currentColor;
+      background: transparent !important;
+      border-radius: 0;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 340px;
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      padding: 12px 8px 8px;
+    }
+
+    .caption {
+      margin: 0.75rem 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .formula {
+      margin: 0.5rem 0 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 520px) {
+      .metrics {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="widget">
+    <h2 class="sr-only">Interactive strong acid strong base titration curve showing pH versus volume of base added, with a slider and equivalence point marker.</h2>
+
+    <p class="setup">Setup: 50.0 mL of 0.100 M HCl titrated with 0.100 M NaOH (strong acid–strong base)</p>
+
+    <div class="controls">
+      <div class="slider-row">
+        <label for="vb">Base added</label>
+        <input id="vb" type="range" min="0" max="80" step="0.1" value="25" />
+        <span id="vb-out" class="readout">25.0 mL</span>
+      </div>
+    </div>
+
+    <div class="metrics" aria-live="polite">
+      <div class="metric highlight">
+        <p class="label">pH</p>
+        <p id="m-ph" class="value">—</p>
+      </div>
+      <div class="metric">
+        <p class="label">Base volume</p>
+        <p id="m-vb" class="value">—</p>
+      </div>
+      <div class="metric">
+        <p class="label">Region</p>
+        <p id="m-region" class="value" style="font-size:16px;">—</p>
+      </div>
+    </div>
+
+    <div class="legend" aria-hidden="true">
+      <div class="legend-item"><span class="swatch line" id="swatch-curve"></span><span>Titration curve</span></div>
+      <div class="legend-item"><span class="swatch" id="swatch-point"></span><span>Current point</span></div>
+      <div class="legend-item"><span class="swatch dash" id="swatch-eq"></span><span>Equivalence point</span></div>
+    </div>
+
+    <div class="chart-wrap">
+      <canvas id="chart" role="img" aria-label="Titration curve of pH versus milliliters of base added for a strong acid strong base titration.">Titration curve</canvas>
+    </div>
+
+    <p id="caption" class="caption">Loading…</p>
+    <p class="formula">Equivalence at V_b = (C_a V_a) / C_b = 50.0 mL · pH from excess H⁺ or OH⁻, water at eq.</p>
+  </div>
+
+  <script>
+(function () {
+  // Fixed titration setup (strong–strong)
+  const VA = 50.0;   // mL acid
+  const CA = 0.100;  // M HCl
+  const CB = 0.100;  // M NaOH
+  const KW = 1e-14;
+  const VEQ = (CA * VA) / CB; // 50 mL
+  const VB_MAX = 80;
+  const SAMPLES = 160;
+
+  const vbEl = document.getElementById('vb');
+  const vbOut = document.getElementById('vb-out');
+  const mPh = document.getElementById('m-ph');
+  const mVb = document.getElementById('m-vb');
+  const mRegion = document.getElementById('m-region');
+  const caption = document.getElementById('caption');
+  const canvas = document.getElementById('chart');
+
+  let chart = null;
+  let curveData = null;
+
+  function isDark() {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+
+  function colors() {
+    if (isDark()) {
+      return {
+        curve: '#3987e5',
+        point: '#e66767',
+        eq: '#c98500',
+        grid: 'rgba(128,128,128,0.22)',
+        text: '#a8a8a2',
+        tooltipBg: '#1e1e1c',
+        tooltipText: '#f0efec'
+      };
+    }
+    return {
+      curve: '#2a78d6',
+      point: '#e34948',
+      eq: '#eda100',
+      grid: 'rgba(128,128,128,0.15)',
+      text: '#6b6b66',
+      tooltipBg: '#ffffff',
+      tooltipText: '#1e1e1c'
+    };
+  }
+
+  function formatPh(v) {
+    if (v == null || !Number.isFinite(v)) return 'undefined';
+    return v.toFixed(2);
+  }
+
+  function formatVol(v) {
+    if (v == null || !Number.isFinite(v)) return 'undefined';
+    return v.toFixed(1) + ' mL';
+  }
+
+  /**
+   * pH for strong acid–strong base titration.
+   * Volumes in mL, concentrations in mol/L.
+   * Uses charge-balance / excess with water autodissociation near equivalence.
+   */
+  function phAt(vb) {
+    try {
+      if (typeof math === 'undefined') return null;
+      if (!Number.isFinite(vb) || vb < 0) return null;
+
+      const vaL = math.divide(VA, 1000);
+      const vbL = math.divide(vb, 1000);
+      const vTot = math.add(vaL, vbL);
+      if (!(vTot > 0)) return null;
+
+      const nAcid = math.multiply(CA, vaL); // mol H+ initially
+      const nBase = math.multiply(CB, vbL); // mol OH- added
+      const excess = math.subtract(nBase, nAcid); // >0 base excess, <0 acid excess
+
+      // Analytical charge balance for strong SA/SB:
+      // [H+] - [OH-] = (nAcid - nBase) / V
+      // with [OH-] = Kw/[H+], solve quadratic for [H+]
+      // net = (nAcid - nBase)/V = -excess/V
+      const net = math.divide(math.subtract(nAcid, nBase), vTot);
+      // [H+]^2 - net*[H+] - Kw = 0
+      // [H+] = (net + sqrt(net^2 + 4 Kw)) / 2
+      const disc = math.add(math.pow(net, 2), math.multiply(4, KW));
+      const h = math.divide(math.add(net, math.sqrt(disc)), 2);
+
+      if (!(h > 0) || !Number.isFinite(h)) return null;
+      const ph = math.multiply(-1, math.log10(h));
+      if (!Number.isFinite(ph)) return null;
+      // Clamp to a sensible display range for extreme ends
+      return Math.max(0, Math.min(14, ph));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function regionAt(vb, ph) {
+    if (ph == null) return 'undefined';
+    const d = vb - VEQ;
+    if (Math.abs(d) < 0.15) return 'Equivalence';
+    if (d < 0) return 'Before eq · acidic';
+    return 'After eq · basic';
+  }
+
+  function buildCurve() {
+    const points = [];
+    for (let i = 0; i <= SAMPLES; i++) {
+      const vb = (VB_MAX * i) / SAMPLES;
+      const ph = phAt(vb);
+      if (ph != null) points.push({ x: vb, y: ph });
+    }
+    // Ensure exact equivalence sample
+    const phEq = phAt(VEQ);
+    if (phEq != null) {
+      points.push({ x: VEQ, y: phEq });
+      points.sort(function (a, b) { return a.x - b.x; });
+    }
+    return points;
+  }
+
+  // Plugin: vertical equivalence line
+  const eqLinePlugin = {
+    id: 'eqLine',
+    afterDraw: function (chart) {
+      const meta = chart.scales;
+      const xScale = meta.x;
+      const yScale = meta.y;
+      if (!xScale || !yScale) return;
+      const c = colors();
+      const x = xScale.getPixelForValue(VEQ);
+      const top = yScale.top;
+      const bottom = yScale.bottom;
+      const ctx = chart.ctx;
+      ctx.save();
+      ctx.strokeStyle = c.eq;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x, top);
+      ctx.lineTo(x, bottom);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = c.eq;
+      ctx.font = '12px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('eq ' + VEQ.toFixed(1) + ' mL', x, top + 14);
+      // Marker at equivalence pH
+      const phEq = phAt(VEQ);
+      if (phEq != null) {
+        const y = yScale.getPixelForValue(phEq);
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
+        ctx.fillStyle = c.eq;
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = isDark() ? '#1e1e1c' : '#ffffff';
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  };
+
+  function ensureChart() {
+    const c = colors();
+    document.getElementById('swatch-curve').style.background = c.curve;
+    document.getElementById('swatch-point').style.background = c.point;
+    document.getElementById('swatch-eq').style.color = c.eq;
+
+    if (chart) {
+      chart.options.scales.x.ticks.color = c.text;
+      chart.options.scales.y.ticks.color = c.text;
+      chart.options.scales.y.grid.color = c.grid;
+      chart.options.scales.x.title.color = c.text;
+      chart.options.scales.y.title.color = c.text;
+      chart.options.plugins.tooltip.backgroundColor = c.tooltipBg;
+      chart.options.plugins.tooltip.titleColor = c.tooltipText;
+      chart.options.plugins.tooltip.bodyColor = c.tooltipText;
+      chart.data.datasets[0].borderColor = c.curve;
+      chart.data.datasets[1].backgroundColor = c.point;
+      chart.data.datasets[1].borderColor = isDark() ? '#1e1e1c' : '#ffffff';
+      return chart;
+    }
+
+    if (!curveData) curveData = buildCurve();
+
+    chart = new Chart(canvas, {
+      type: 'line',
+      data: {
+        datasets: [
+          {
+            label: 'pH',
+            data: curveData,
+            borderColor: c.curve,
+            backgroundColor: c.curve,
+            borderWidth: 2,
+            tension: 0.15,
+            pointRadius: 0,
+            pointHoverRadius: 0,
+            order: 2
+          },
+          {
+            label: 'Current',
+            data: [],
+            showLine: false,
+            pointRadius: 7,
+            pointHoverRadius: 8,
+            backgroundColor: c.point,
+            borderColor: isDark() ? '#1e1e1c' : '#ffffff',
+            borderWidth: 2,
+            order: 1
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        parsing: false,
+        interaction: { mode: 'nearest', intersect: false, axis: 'x' },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: c.tooltipBg,
+            titleColor: c.tooltipText,
+            bodyColor: c.tooltipText,
+            borderColor: isDark() ? '#3f3f3c' : '#e3e3df',
+            borderWidth: 0.5,
+            padding: 8,
+            cornerRadius: 6,
+            filter: function (item) {
+              return item.datasetIndex === 0;
+            },
+            callbacks: {
+              title: function (items) {
+                if (!items.length) return '';
+                return formatVol(items[0].parsed.x) + ' base';
+              },
+              label: function (ctx) {
+                return ' pH ' + formatPh(ctx.parsed.y);
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            type: 'linear',
+            min: 0,
+            max: VB_MAX,
+            title: {
+              display: true,
+              text: 'Volume of base (mL)',
+              color: c.text,
+              font: { size: 12, weight: '400' }
+            },
+            ticks: {
+              color: c.text,
+              font: { size: 11 },
+              callback: function (v) { return Number(v).toFixed(0); }
+            },
+            grid: { display: false },
+            border: { color: c.grid }
+          },
+          y: {
+            min: 0,
+            max: 14,
+            title: {
+              display: true,
+              text: 'pH',
+              color: c.text,
+              font: { size: 12, weight: '400' }
+            },
+            ticks: {
+              color: c.text,
+              font: { size: 11 },
+              stepSize: 2,
+              callback: function (v) { return Number(v).toFixed(0); }
+            },
+            grid: {
+              color: c.grid,
+              drawTicks: false
+            },
+            border: { color: c.grid }
+          }
+        }
+      },
+      plugins: [eqLinePlugin]
+    });
+    return chart;
+  }
+
+  function render() {
+    if (typeof math === 'undefined' || typeof Chart === 'undefined') {
+      caption.textContent = 'Loading…';
+      return;
+    }
+
+    const vb = parseFloat(vbEl.value);
+    vbOut.textContent = formatVol(vb);
+
+    const ph = phAt(vb);
+    const region = regionAt(vb, ph);
+
+    mPh.textContent = formatPh(ph);
+    mVb.textContent = formatVol(vb);
+    mRegion.textContent = region;
+
+    const ch = ensureChart();
+    ch.data.datasets[1].data = ph == null ? [] : [{ x: vb, y: ph }];
+    ch.update('none');
+
+    if (ph == null) {
+      caption.textContent = 'pH undefined at this volume.';
+      return;
+    }
+
+    const delta = vb - VEQ;
+    let detail;
+    if (Math.abs(delta) < 0.15) {
+      detail = 'at the equivalence point (pH ≈ 7 for strong–strong)';
+    } else if (delta < 0) {
+      detail = formatVol(-delta) + ' before equivalence · excess H⁺';
+    } else {
+      detail = formatVol(delta) + ' past equivalence · excess OH⁻';
+    }
+
+    caption.textContent =
+      'pH = ' + formatPh(ph) +
+      ' at ' + formatVol(vb) +
+      ' · ' + detail +
+      ' · watch the steep jump near 50 mL';
+  }
+
+  vbEl.addEventListener('input', render);
+
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+    curveData = null;
+    if (chart) {
+      chart.destroy();
+      chart = null;
+    }
+    render();
+  });
+
+  function boot() {
+    if (typeof math === 'undefined' || typeof Chart === 'undefined') {
+      caption.textContent = 'Loading…';
+      setTimeout(boot, 50);
+      return;
+    }
+    curveData = buildCurve();
+    render();
+  }
+  boot();
+})();
+  </script>
+</body>
+</html>

@@ -1,0 +1,217 @@
+<style>
+* { box-sizing: border-box; }
+
+    
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0,0,0,0);
+    }
+
+    .widget {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+
+    .swatch {
+      width: 12px; height: 12px; border-radius: 2px; flex-shrink: 0;
+    }
+    .swatch.bar    { background: var(--series-1); }
+    .swatch.mean   { background: transparent; border-top: 2px solid var(--text-danger); height: 0; }
+    .swatch.sigma  { background: transparent; border-top: 2px dashed var(--text-secondary); height: 0; }
+
+    .chart-wrap {
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      padding: 1rem;
+    }
+
+    .caption {
+      margin: 0.75rem 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+</style>
+
+<div class="widget">
+    <div class="legend" aria-hidden="true">
+      <div class="legend-item"><span class="swatch bar"></span><span>Students per score band</span></div>
+      <div class="legend-item"><span class="swatch mean"></span><span>Mean (72)</span></div>
+      <div class="legend-item"><span class="swatch sigma"></span><span>Mean ± 1 standard deviation</span></div>
+    </div>
+
+    <div class="chart-wrap">
+      <div style="position:relative; height:340px;">
+        <canvas id="hist-chart" role="img"
+          aria-label="Histogram of 200 exam scores out of 100, roughly normally distributed around a mean of 72.">
+          <span class="sr-only">See the data table below for the binned counts.</span>
+        </canvas>
+      </div>
+    </div>
+
+    <p class="caption">Illustrative dataset · 200 synthetic scores drawn from an approximately normal distribution centered at 72 with a standard deviation of about 9.</p>
+
+    <table class="sr-only">
+      <caption>Histogram of 200 synthetic exam scores out of 100: count of students in each 5-point score band.</caption>
+      <thead><tr><th scope="col">Score band</th><th scope="col">Students</th></tr></thead>
+      <tbody id="data-table-body"></tbody>
+    </table>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <script>
+(function () {
+  "use strict";
+
+  // ---- Synthesize 200 ~N(72, 9) scores via Box–Muller ----
+  var n = 200, mu = 72, sigma = 9;
+  function seeded(seed) {
+    var s = seed;
+    return function () { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+  }
+  var rng = seeded(7);
+  function gauss() {
+    var u = Math.max(rng(), 1e-9), v = rng();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+  var scores = [];
+  for (var i = 0; i < n; i++) {
+    var s = mu + sigma * gauss();
+    s = Math.max(0, Math.min(100, s)); // clamp to [0,100]
+    scores.push(Math.round(s));
+  }
+
+  // ---- Bin into 5-point bands: 30–34, 35–39, ... , 95–99, 100 ----
+  var binMin = 30, binMax = 100, binSize = 5;
+  var bins = [];
+  for (var b = binMin; b < binMax; b += binSize) bins.push({ lo: b, hi: b + binSize - 1, count: 0 });
+  // last bucket captures 100 exactly
+  scores.forEach(function (sc) {
+    var idx = Math.min(bins.length - 1, Math.floor((sc - binMin) / binSize));
+    if (idx < 0) idx = 0;
+    bins[idx].count++;
+  });
+  var labels = bins.map(function (b) { return b.lo + "–" + b.hi; });
+
+  // sample stats (rounded) for the reference lines + caption
+  var mean = mu; // we anchor reference lines to the stated parameters
+  var sd = sigma;
+
+  // ---- Accessible table ----
+  var rows = "";
+  bins.forEach(function (b) {
+    rows += "<tr><th scope=\"row\">" + b.lo + "–" + b.hi + "</th><td>" + b.count + "</td></tr>";
+  });
+  document.getElementById("data-table-body").innerHTML = rows;
+
+  // ---- Theme ----
+  var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  var seriesColor = dark ? "#3987e5" : "#2a78d6";
+  var gridColor = "rgba(128,128,128,0.15)";
+  var tickColor = dark ? "#a8a8a2" : "#6b6b66";
+  var meanColor = dark ? "#e66767" : "#d03b3b";
+  var sigmaColor = tickColor;
+
+  // ---- Reference-line plugin ----
+  function xForValue(xScale, val, binMin, binSize) {
+    // band index for a score value (fractional ok)
+    var idx = (val - binMin) / binSize; // continuous position between band centers
+    return xScale.getPixelForValue(idx);
+  }
+  var refPlugin = {
+    id: "refLines",
+    afterDatasetsDraw: function (chart) {
+      var xs = chart.scales.x, ys = chart.scales.y, c = chart.ctx;
+      function vline(val, color, dashed, labelText) {
+        var x = xForValue(xs, val, binMin, binSize);
+        c.save();
+        c.beginPath();
+        if (dashed) c.setLineDash([5, 4]);
+        c.lineWidth = dashed ? 1.25 : 1.5;
+        c.strokeStyle = color;
+        c.moveTo(x, ys.top);
+        c.lineTo(x, ys.bottom);
+        c.stroke();
+        c.setLineDash([]);
+        if (labelText) {
+          c.font = "11px system-ui, sans-serif";
+          c.fillStyle = color;
+          c.textAlign = "left";
+          c.textBaseline = "top";
+          c.fillText(labelText, x + 4, ys.top + 4);
+        }
+        c.restore();
+      }
+      vline(mean, meanColor, false, "mean 72");
+      vline(mean - sd, sigmaColor, true, "−1 SD");
+      vline(mean + sd, sigmaColor, true, "+1 SD");
+    }
+  };
+
+  new Chart(document.getElementById("hist-chart"), {
+    type: "bar",
+    data: {
+      labels: labels,
+      datasets: [{
+        label: "Students",
+        data: bins.map(function (b) { return b.count; }),
+        backgroundColor: seriesColor,
+        borderColor: seriesColor,
+        borderWidth: 0,
+        borderRadius: 4,           // value-end corners
+        borderSkipped: false,       // round only the top corners
+        maxBarThickness: 24,
+        categoryPercentage: 1.0,   // no gaps between bars (histogram)
+        barPercentage: 1.0
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: dark ? "#323230" : "#ffffff",
+          titleColor: dark ? "#f0efec" : "#1e1e1c",
+          bodyColor: dark ? "#f0efec" : "#1e1e1c",
+          padding: 8, cornerRadius: 6, displayColors: false,
+          callbacks: {
+            title: function (items) { return "Score " + items[0].label; },
+            label: function (item) { return item.parsed.y + " students"; }
+          }
+        }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: "Score (out of 100)", color: tickColor, font: { size: 13 } },
+          ticks: { color: tickColor, maxRotation: 45, autoSkip: false },
+          grid: { display: false }
+        },
+        y: {
+          title: { display: true, text: "Students", color: tickColor, font: { size: 13 } },
+          ticks: { color: tickColor, callback: function (v) { return Number(v).toLocaleString(); }, precision: 0 },
+          grid: { color: gridColor },
+          beginAtZero: true
+        }
+      }
+    },
+    plugins: [refPlugin]
+  });
+})();
+  </script>

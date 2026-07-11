@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Create account form</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.26.0/tabler-icons.min.css" />
+  <style>
+    :root {
+      --surface-0: transparent;
+      --surface-1: #f5f5f3;
+      --surface-2: #ffffff;
+      --text-primary: #1e1e1c;
+      --text-secondary: #6b6b66;
+      --text-muted: #9c9c96;
+      --border: #e3e3df;
+      --border-strong: #c4c4be;
+      --border-accent: #2a78d6;
+      --bg-accent: #e8f1fb;
+      --text-accent: #2a78d6;
+      --bg-danger: #fceaea;
+      --text-danger: #d03b3b;
+      --bg-success: #e6f7e6;
+      --text-success: #0ca30c;
+      --bg-warning: #fff6e0;
+      --text-warning: #c98500;
+      --text-on-accent: #ffffff;
+      --radius: 8px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface-0: transparent;
+        --surface-1: #2a2a28;
+        --surface-2: #323230;
+        --text-primary: #f0efec;
+        --text-secondary: #a8a8a2;
+        --text-muted: #7a7a74;
+        --border: #3f3f3c;
+        --border-strong: #555552;
+        --border-accent: #3987e5;
+        --bg-accent: #1a2a3d;
+        --text-accent: #3987e5;
+        --bg-danger: #3d2222;
+        --text-danger: #e66767;
+        --bg-success: #1a2e1a;
+        --text-success: #0ca30c;
+        --bg-warning: #3d3520;
+        --text-warning: #c98500;
+        --text-on-accent: #ffffff;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 1.5rem 1rem;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 1.7;
+      color: var(--text-primary);
+      background: var(--surface-0);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    .stage { max-width: 440px; margin: 0 auto; }
+
+    .signup-card {
+      padding: 1.5rem 1.25rem;
+      background: var(--surface-2);
+      border: 0.5px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      margin-bottom: 1rem;
+      border-radius: 10px;
+      background: var(--bg-accent);
+      color: var(--text-accent);
+      font-size: 19px;
+    }
+
+    .title { margin: 0 0 4px; font-size: 22px; font-weight: 500; line-height: 1.35; }
+    .subtitle { margin: 0 0 1.5rem; color: var(--text-secondary); font-size: 14px; }
+
+    .field { margin-bottom: 1rem; }
+
+    .field-label {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    .text-input {
+      width: 100%;
+      padding: 9px 12px;
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface-1);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    .text-input::placeholder { color: var(--text-muted); }
+    .text-input:hover { border-color: var(--border-strong); }
+    .text-input:focus { outline: 1.5px solid var(--border-accent); outline-offset: 1px; }
+
+    .password-row { position: relative; }
+    .password-row .text-input { padding-right: 70px; }
+
+    .toggle-password {
+      position: absolute;
+      top: 50%;
+      right: 8px;
+      transform: translateY(-50%);
+      padding: 4px 6px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 12px;
+    }
+
+    .toggle-password:hover { color: var(--text-primary); }
+    .toggle-password:focus-visible { outline: 1.5px solid var(--border-accent); outline-offset: 1px; border-radius: 4px; }
+
+    .strength {
+      margin-top: 8px;
+      padding: 10px;
+      border-radius: var(--radius);
+      background: var(--surface-1);
+    }
+
+    .strength-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .strength-label, .strength-hint { margin: 0; font-size: 12px; }
+    .strength-label { color: var(--text-secondary); }
+    .strength-hint { color: var(--text-muted); text-align: right; }
+
+    .strength-bars { display: flex; gap: 4px; }
+
+    .strength-bar {
+      flex: 1;
+      height: 5px;
+      background: var(--border);
+      border-radius: 3px;
+    }
+
+    .strength[data-level="1"] .strength-bar:nth-child(1),
+    .strength[data-level="2"] .strength-bar:nth-child(-n+2) { background: var(--text-danger); }
+
+    .strength[data-level="3"] .strength-bar:nth-child(-n+3) { background: var(--text-warning); }
+    .strength[data-level="4"] .strength-bar:nth-child(-n+4) { background: var(--text-success); }
+    .strength[data-level="3"] .strength-label { color: var(--text-warning); }
+    .strength[data-level="4"] .strength-label { color: var(--text-success); }
+    .strength[data-level="1"] .strength-label, .strength[data-level="2"] .strength-label { color: var(--text-danger); }
+
+    .password-help { margin: 6px 0 0; color: var(--text-muted); font-size: 12px; line-height: 1.5; }
+
+    .primary-button {
+      width: 100%;
+      margin-top: 0.5rem;
+      padding: 10px 16px;
+      border: none;
+      border-radius: var(--radius);
+      background: var(--text-accent);
+      color: var(--text-on-accent);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .primary-button:hover { filter: brightness(0.92); }
+    .primary-button:active { filter: brightness(0.86); }
+    .primary-button:focus-visible { outline: 1.5px solid var(--border-accent); outline-offset: 2px; }
+
+    .message {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      margin: 0.75rem 0 0;
+      padding: 8px 10px;
+      border-radius: var(--radius);
+      background: var(--bg-accent);
+      color: var(--text-accent);
+      font-size: 13px;
+    }
+
+    .message.error { background: var(--bg-danger); color: var(--text-danger); }
+    .message.success { background: var(--bg-success); color: var(--text-success); }
+    .message p { margin: 0; color: inherit; }
+
+    .footer-note { margin: 1rem 0 0; color: var(--text-secondary); font-size: 13px; text-align: center; }
+    .footer-note a { color: var(--text-accent); text-decoration: none; }
+    .footer-note a:hover { text-decoration: underline; }
+
+    @media (prefers-color-scheme: dark) {
+      .primary-button:hover { filter: brightness(1.12); }
+      .primary-button:active { filter: brightness(1.05); }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <h2 class="sr-only">Signup form with name, email, password, live password strength feedback, and a create account button.</h2>
+    <section class="signup-card" aria-label="Create account">
+      <div class="brand-mark" aria-hidden="true"><i class="ti ti-sparkles"></i></div>
+      <h1 class="title">Create your account</h1>
+      <p class="subtitle">Start organizing your work in one simple space.</p>
+
+      <div class="field">
+        <label class="field-label" for="name">Name</label>
+        <input class="text-input" id="name" type="text" autocomplete="name" placeholder="Your name" />
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="email">Email</label>
+        <input class="text-input" id="email" type="email" autocomplete="email" placeholder="you@example.com" />
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="password">Password</label>
+        <div class="password-row">
+          <input class="text-input" id="password" type="password" autocomplete="new-password" placeholder="Create a password" aria-describedby="password-help strength-status" />
+          <button class="toggle-password" id="toggle-password" type="button" aria-label="Show password">Show</button>
+        </div>
+        <div class="strength" id="strength" data-level="0" aria-live="polite">
+          <div class="strength-meta"><p class="strength-label" id="strength-status">Password strength</p><p class="strength-hint" id="strength-hint">Not set</p></div>
+          <div class="strength-bars" aria-hidden="true"><span class="strength-bar"></span><span class="strength-bar"></span><span class="strength-bar"></span><span class="strength-bar"></span></div>
+          <p class="password-help" id="password-help">Use at least 8 characters, with a number and a symbol.</p>
+        </div>
+      </div>
+
+      <button class="primary-button" id="create-account" type="button">Create account</button>
+      <div id="message" aria-live="polite"></div>
+      <p class="footer-note">Already have an account? <a href="#" id="sign-in">Sign in</a></p>
+    </section>
+  </div>
+
+  <script>
+  (function () {
+    const state = {
+      name: '',
+      email: '',
+      password: '',
+      passwordVisible: false,
+      message: null // null | 'error' | 'success'
+    };
+
+    const nameInput = document.getElementById('name');
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const togglePassword = document.getElementById('toggle-password');
+    const strength = document.getElementById('strength');
+    const strengthStatus = document.getElementById('strength-status');
+    const strengthHint = document.getElementById('strength-hint');
+    const message = document.getElementById('message');
+
+    function passwordLevel(password) {
+      if (!password) return 0;
+      let level = 0;
+      if (password.length >= 8) level += 1;
+      if (password.length >= 12) level += 1;
+      if (/[a-z]/.test(password) && /[A-Z]/.test(password)) level += 1;
+      if (/\d/.test(password) && /[^A-Za-z0-9]/.test(password)) level += 1;
+      return level;
+    }
+
+    function updateStrength() {
+      const level = passwordLevel(state.password);
+      const labels = ['Password strength', 'Needs work', 'Fair', 'Good', 'Strong'];
+      const hints = ['Not set', 'Add more characters', 'Add uppercase and lowercase letters', 'Add a number and symbol', 'Ready to use'];
+      strength.dataset.level = String(level);
+      strengthStatus.textContent = labels[level];
+      strengthHint.textContent = hints[level];
+    }
+
+    function renderMessage() {
+      if (!state.message) {
+        message.innerHTML = '';
+        return;
+      }
+      const isSuccess = state.message === 'success';
+      message.innerHTML = '<div class="message ' + (isSuccess ? 'success' : 'error') + '"><i class="ti ' + (isSuccess ? 'ti-check' : 'ti-alert-circle') + '" aria-hidden="true"></i><p>' + (isSuccess ? 'Account details look ready. This demo does not submit data.' : 'Add your name, a valid email, and a strong password to continue.') + '</p></div>';
+    }
+
+    passwordInput.addEventListener('input', function () {
+      state.password = passwordInput.value;
+      state.message = null;
+      updateStrength();
+      renderMessage();
+    });
+
+    nameInput.addEventListener('input', function () {
+      state.name = nameInput.value;
+      state.message = null;
+      renderMessage();
+    });
+
+    emailInput.addEventListener('input', function () {
+      state.email = emailInput.value;
+      state.message = null;
+      renderMessage();
+    });
+
+    togglePassword.addEventListener('click', function () {
+      state.passwordVisible = !state.passwordVisible;
+      passwordInput.type = state.passwordVisible ? 'text' : 'password';
+      togglePassword.textContent = state.passwordVisible ? 'Hide' : 'Show';
+      togglePassword.setAttribute('aria-label', state.passwordVisible ? 'Hide password' : 'Show password');
+      passwordInput.focus();
+    });
+
+    document.getElementById('create-account').addEventListener('click', function () {
+      const emailIsValid = emailInput.validity.valid && state.email.trim() !== '';
+      const passwordIsStrong = passwordLevel(state.password) >= 3;
+      state.message = state.name.trim() && emailIsValid && passwordIsStrong ? 'success' : 'error';
+      renderMessage();
+    });
+
+    document.getElementById('sign-in').addEventListener('click', function (event) {
+      event.preventDefault();
+      state.message = null;
+      message.innerHTML = '<div class="message"><i class="ti ti-info-circle" aria-hidden="true"></i><p>Sign-in is represented as a secondary action in this mockup.</p></div>';
+    });
+
+    updateStrength();
+  })();
+  </script>
+</body>
+</html>

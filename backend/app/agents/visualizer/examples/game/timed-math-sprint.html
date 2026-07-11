@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Timed math sprint</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.26.0/tabler-icons.min.css" />
+  <style>
+    :root {
+      --surface-0: transparent;
+      --surface-1: #f5f5f3;
+      --surface-2: #ffffff;
+      --text-primary: #1e1e1c;
+      --text-secondary: #6b6b66;
+      --text-muted: #9c9c96;
+      --border: #e3e3df;
+      --border-strong: #c4c4be;
+      --border-accent: #2a78d6;
+      --bg-accent: #e8f1fb;
+      --text-accent: #2a78d6;
+      --bg-danger: #fceaea;
+      --text-danger: #d03b3b;
+      --bg-success: #e6f7e6;
+      --text-success: #0ca30c;
+      --bg-warning: #fff6e0;
+      --text-warning: #c98500;
+      --text-on-accent: #ffffff;
+      --radius: 8px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface-0: transparent;
+        --surface-1: #2a2a28;
+        --surface-2: #323230;
+        --text-primary: #f0efec;
+        --text-secondary: #a8a8a2;
+        --text-muted: #7a7a74;
+        --border: #3f3f3c;
+        --border-strong: #555552;
+        --border-accent: #3987e5;
+        --bg-accent: #1a2a3d;
+        --text-accent: #3987e5;
+        --bg-danger: #3d2222;
+        --text-danger: #e66767;
+        --bg-success: #1a2e1a;
+        --text-success: #0ca30c;
+        --bg-warning: #3d3520;
+        --text-warning: #c98500;
+        --text-on-accent: #ffffff;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 1rem;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 1.7;
+      color: var(--text-primary);
+      background: var(--surface-0);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    .widget { max-width: 480px; margin: 0 auto; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 1rem;
+    }
+
+    .stat {
+      background: var(--surface-1);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.75rem 0.5rem;
+      text-align: center;
+    }
+
+    .stat-label {
+      color: var(--text-secondary);
+      font-size: 12px;
+      margin: 0 0 2px;
+    }
+
+    .stat-value {
+      font-size: 22px;
+      font-weight: 500;
+      line-height: 1.2;
+      margin: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timer-value { color: var(--text-accent); }
+
+    .bar {
+      width: 100%;
+      height: 8px;
+      background: var(--surface-1);
+      border: 0.5px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 1rem;
+    }
+
+    .bar > div {
+      height: 100%;
+      background: var(--text-accent);
+      border-radius: 3px;
+      transition: width 0.2s linear;
+    }
+
+    .card {
+      min-height: 300px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      background: var(--surface-1);
+      border: 0.5px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem 1.25rem;
+    }
+
+    .question {
+      font-size: 38px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      line-height: 1.2;
+      margin: 0 0 1.25rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .difficulty {
+      color: var(--text-muted);
+      font-size: 13px;
+      margin: -0.75rem 0 1rem;
+    }
+
+    .answer-row {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+      max-width: 300px;
+      margin-bottom: 1rem;
+    }
+
+    .answer-row input {
+      flex: 1;
+      min-width: 0;
+      padding: 10px 12px;
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface-2);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 18px;
+      font-weight: 500;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .answer-row input:focus { outline: 1.5px solid var(--border-accent); outline-offset: 1px; }
+    .answer-row input:disabled { opacity: 0.7; }
+
+    button {
+      padding: 8px 16px;
+      border: none;
+      border-radius: var(--radius);
+      background: var(--text-accent);
+      color: var(--text-on-accent);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    button.secondary {
+      background: var(--surface-2);
+      border: 0.5px solid var(--border);
+      color: var(--text-primary);
+    }
+
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button:focus-visible { outline: 1.5px solid var(--border-accent); outline-offset: 2px; }
+
+    .feedback {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      max-width: 300px;
+      min-height: 44px;
+      margin-bottom: 0.75rem;
+      padding: 10px 14px;
+      border-radius: var(--radius);
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .feedback.idle { background: transparent; color: var(--text-muted); font-weight: 400; }
+    .feedback.correct { background: var(--bg-success); color: var(--text-success); }
+    .feedback.incorrect { background: var(--bg-danger); color: var(--text-danger); }
+    .feedback i { font-size: 18px; }
+
+    .hint { color: var(--text-muted); font-size: 13px; margin: 0; }
+    .summary-title { font-size: 18px; font-weight: 500; margin: 0 0 0.5rem; }
+    .summary-score { font-size: 42px; font-weight: 500; line-height: 1.2; margin: 0.5rem 0; font-variant-numeric: tabular-nums; }
+    .summary-detail { color: var(--text-secondary); font-size: 14px; margin: 0 0 1.25rem; }
+
+    .summary-best {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 1.25rem;
+      padding: 6px 12px;
+      border-radius: var(--radius);
+      background: var(--bg-warning);
+      color: var(--text-warning);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    @media (max-width: 360px) {
+      body { padding: 0.75rem; }
+      .question { font-size: 32px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="widget">
+    <h2 class="sr-only">A 60-second arithmetic sprint with mixed addition and subtraction, increasing difficulty, live score, and a saved best score.</h2>
+    <div class="stats" aria-live="polite">
+      <div class="stat"><p class="stat-label">Time left</p><p class="stat-value timer-value" id="time-label">60</p></div>
+      <div class="stat"><p class="stat-label">Score</p><p class="stat-value" id="score-label">0</p></div>
+      <div class="stat"><p class="stat-label">Best score</p><p class="stat-value" id="best-label">0</p></div>
+    </div>
+    <div class="bar" aria-hidden="true"><div id="time-bar" style="width:100%;"></div></div>
+    <div class="card" id="main" aria-live="polite">
+      <p class="hint">Loading your progress…</p>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    const GAME_SECONDS = 60;
+    let timerId = null;
+    let advanceId = null;
+
+    const state = {
+      score: 0,
+      round: 1,
+      totalRounds: 0,
+      status: 'playing', // 'playing' | 'complete'
+      timeLeft: GAME_SECONDS,
+      bestScore: 0,
+      difficulty: 1,
+      a: 0,
+      b: 0,
+      operator: '+',
+      answer: 0,
+      feedback: null, // null | 'correct' | 'incorrect'
+      lastAnswer: null,
+      draftAnswer: '',
+      locked: false,
+      newBest: false,
+      loading: true
+    };
+
+    const main = document.getElementById('main');
+    const timeLabel = document.getElementById('time-label');
+    const scoreLabel = document.getElementById('score-label');
+    const bestLabel = document.getElementById('best-label');
+    const timeBar = document.getElementById('time-bar');
+
+    function randomInt(min, max) {
+      return min + Math.floor(Math.random() * (max - min + 1));
+    }
+
+    function makeProblem() {
+      state.difficulty = 1 + Math.min(5, Math.floor((GAME_SECONDS - state.timeLeft) / 12));
+      const maximum = 10 + ((state.difficulty - 1) * 8);
+      state.a = randomInt(1, maximum);
+      state.b = randomInt(1, maximum);
+      state.operator = Math.random() < 0.5 ? '+' : '−';
+      if (state.operator === '−' && state.b > state.a) {
+        const swap = state.a;
+        state.a = state.b;
+        state.b = swap;
+      }
+      state.answer = state.operator === '+' ? state.a + state.b : state.a - state.b;
+      state.feedback = null;
+      state.lastAnswer = null;
+      state.draftAnswer = '';
+      state.locked = false;
+    }
+
+    function clearGameTimers() {
+      if (timerId !== null) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+      if (advanceId !== null) {
+        clearTimeout(advanceId);
+        advanceId = null;
+      }
+    }
+
+    async function saveBestScore() {
+      if (!window.storage || typeof window.storage.set !== 'function') return;
+      try {
+        await window.storage.set('high-score', JSON.stringify(state.bestScore));
+      } catch (error) {
+        // A missing host bridge should not interrupt the game.
+      }
+    }
+
+    function endGame() {
+      if (state.status !== 'playing') return;
+      clearGameTimers();
+      state.timeLeft = 0;
+      state.status = 'complete';
+      if (state.score > state.bestScore) {
+        state.bestScore = state.score;
+        state.newBest = true;
+        saveBestScore();
+      }
+      render();
+    }
+
+    function tick() {
+      if (state.status !== 'playing') return;
+      state.timeLeft = Math.max(0, state.timeLeft - 1);
+      if (state.timeLeft === 0) {
+        endGame();
+      } else {
+        render();
+      }
+    }
+
+    function startTimer() {
+      clearGameTimers();
+      timerId = setInterval(tick, 1000);
+    }
+
+    function resetGame() {
+      clearGameTimers();
+      state.score = 0;
+      state.round = 1;
+      state.totalRounds = 0;
+      state.status = 'playing';
+      state.timeLeft = GAME_SECONDS;
+      state.newBest = false;
+      makeProblem();
+      render();
+      startTimer();
+      const input = document.getElementById('answer');
+      if (input) input.focus();
+    }
+
+    function submitAnswer() {
+      if (state.status !== 'playing' || state.locked) return;
+      const input = document.getElementById('answer');
+      if (!input) return;
+      const raw = input.value.trim();
+      if (raw === '') return;
+      const userAnswer = Number(raw);
+      if (!Number.isInteger(userAnswer)) return;
+
+      state.locked = true;
+      state.lastAnswer = userAnswer;
+      state.feedback = userAnswer === state.answer ? 'correct' : 'incorrect';
+      if (state.feedback === 'correct') state.score += state.difficulty;
+      state.round += 1;
+      state.totalRounds = state.round - 1;
+      render();
+
+      advanceId = setTimeout(function () {
+        advanceId = null;
+        if (state.status !== 'playing') return;
+        state.lastAnswer = null;
+        state.draftAnswer = '';
+        makeProblem();
+        render();
+        const nextInput = document.getElementById('answer');
+        if (nextInput) nextInput.focus();
+      }, 450);
+    }
+
+    function render() {
+      if (state.loading) {
+        timeLabel.textContent = '—';
+        scoreLabel.textContent = '—';
+        bestLabel.textContent = '—';
+        timeBar.style.width = '0%';
+        main.innerHTML = '<p class="hint">Loading your progress…</p>';
+        return;
+      }
+      timeLabel.textContent = String(state.timeLeft);
+      scoreLabel.textContent = String(state.score);
+      bestLabel.textContent = String(state.bestScore);
+      const remainingPercent = Math.floor((state.timeLeft * 100) / GAME_SECONDS);
+      timeBar.style.width = String(remainingPercent) + '%';
+
+      if (state.status === 'complete') {
+        main.innerHTML =
+          '<p class="summary-title">Sprint complete</p>' +
+          '<p class="summary-score">' + String(state.score) + '</p>' +
+          '<p class="summary-detail">points across ' + String(state.totalRounds) + ' answers</p>' +
+          (state.newBest ? '<div class="summary-best"><i class="ti ti-trophy" aria-hidden="true"></i><span>New best score</span></div>' : '') +
+          '<button type="button" id="btn-again">Play again</button>';
+        document.getElementById('btn-again').addEventListener('click', resetGame);
+        return;
+      }
+
+      const currentInput = document.getElementById('answer');
+      const shouldRestoreFocus = currentInput && document.activeElement === currentInput;
+      if (currentInput && !currentInput.disabled && !state.locked) {
+        state.draftAnswer = currentInput.value;
+      }
+
+      let feedbackClass = 'idle';
+      let feedbackHtml = 'Enter the answer and press check';
+      if (state.feedback === 'correct') {
+        feedbackClass = 'correct';
+        feedbackHtml = '<i class="ti ti-check" aria-hidden="true"></i><span>Correct · +' + String(state.difficulty) + ' points</span>';
+      } else if (state.feedback === 'incorrect') {
+        feedbackClass = 'incorrect';
+        feedbackHtml = '<i class="ti ti-x" aria-hidden="true"></i><span>Not quite · answer is ' + String(state.answer) + '</span>';
+      }
+
+      main.innerHTML =
+        '<p class="question" id="question">' + String(state.a) + ' ' + state.operator + ' ' + String(state.b) + '</p>' +
+        '<p class="difficulty">Difficulty ' + String(state.difficulty) + ' · answer ' + String(state.round) + '</p>' +
+        '<div class="feedback ' + feedbackClass + '" role="status">' + feedbackHtml + '</div>' +
+        '<div class="answer-row">' +
+        '<input id="answer" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Your answer"' +
+        (state.locked ? ' disabled' : '') +
+        ' value="' + (state.locked ? String(state.lastAnswer) : state.draftAnswer) + '" />' +
+        '<button type="button" id="btn-check"' + (state.locked ? ' disabled' : '') + '>Check</button>' +
+        '</div>' +
+        '<p class="hint">Mixed addition and subtraction · points increase as time passes</p>';
+
+      const input = document.getElementById('answer');
+      document.getElementById('btn-check').addEventListener('click', submitAnswer);
+      input.addEventListener('input', function () {
+        state.draftAnswer = input.value;
+      });
+      input.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          submitAnswer();
+        }
+      });
+      if (shouldRestoreFocus && !state.locked) {
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
+    }
+
+    async function init() {
+      render();
+      let saved = null;
+      if (window.storage && typeof window.storage.get === 'function') {
+        try {
+          const raw = await window.storage.get('high-score');
+          saved = raw ? JSON.parse(raw) : null;
+        } catch (error) {
+          saved = null;
+        }
+      }
+      if (Number.isInteger(saved) && saved >= 0) state.bestScore = saved;
+      state.loading = false;
+      resetGame();
+    }
+
+    init();
+  })();
+  </script>
+</body>
+</html>

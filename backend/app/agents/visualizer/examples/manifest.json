@@ -1,0 +1,365 @@
+{
+  "version": 1,
+  "examples": [
+    {
+      "id": "budget-variance-diverging",
+      "category": "chart",
+      "source_path": "chart/budget-variance-diverging.html",
+      "fragment_path": "chart/budget-variance-diverging.fragment.html",
+      "title": "Budget variance by department",
+      "sha256": "4bf67d3a9b8839dae74f1c58b056a5efa154e7cc7a45a0e685ed7d7ec351d872",
+      "approved": true
+    },
+    {
+      "id": "exam-scores-histogram",
+      "category": "chart",
+      "source_path": "chart/exam-scores-histogram.html",
+      "fragment_path": "chart/exam-scores-histogram.fragment.html",
+      "title": "Distribution of exam scores",
+      "sha256": "5ed50fcecbc40c295ddd1a08dd9b14141767303a1217656ea350435c4315047c",
+      "approved": true
+    },
+    {
+      "id": "global-temperature-anomaly",
+      "category": "chart",
+      "source_path": "chart/global-temperature-anomaly.html",
+      "fragment_path": "chart/global-temperature-anomaly.fragment.html",
+      "title": "Global temperature anomaly over time",
+      "sha256": "b04de31e90392442a92641ba2b9f5ca3c371603ccaa95f07da2c0c78db1c27ab",
+      "approved": true
+    },
+    {
+      "id": "market-share-donut",
+      "category": "chart",
+      "source_path": "chart/market-share-donut.html",
+      "fragment_path": "chart/market-share-donut.fragment.html",
+      "title": "Market share donut",
+      "sha256": "f552e48a0b6d8cc81814b34cb78e2f25358c741b01087ef2e764269a4b97d049",
+      "approved": true
+    },
+    {
+      "id": "study-vs-score-scatter",
+      "category": "chart",
+      "source_path": "chart/study-vs-score-scatter.html",
+      "fragment_path": "chart/study-vs-score-scatter.fragment.html",
+      "title": "Scatter plot with correlation",
+      "sha256": "98506b693041d33d0bd4c95930e3033f9c1e8bdc975e5e96b5a231557ef564ef",
+      "approved": true
+    },
+    {
+      "id": "top-10-populous-countries",
+      "category": "chart",
+      "source_path": "chart/top-10-populous-countries.html",
+      "fragment_path": "chart/top-10-populous-countries.fragment.html",
+      "title": "Top-10 most populous countries",
+      "sha256": "f12cd6d598d53de02ab9fd1c33c7da5d2167769230eed2d8dfe4a2f84d6cc35e",
+      "approved": true
+    },
+    {
+      "id": "class-performance-overview",
+      "category": "data_viz",
+      "source_path": "data_viz/class-performance-overview.html",
+      "fragment_path": "data_viz/class-performance-overview.fragment.html",
+      "title": "Class performance overview",
+      "sha256": "b408add86aa0e3aca1d06bd4a234cf0d004060ec932cfa2e0dd63c0230c7639d",
+      "approved": true
+    },
+    {
+      "id": "ecommerce-sales-overview",
+      "category": "data_viz",
+      "source_path": "data_viz/ecommerce-sales-overview.html",
+      "fragment_path": "data_viz/ecommerce-sales-overview.fragment.html",
+      "title": "E-commerce sales overview",
+      "sha256": "6d84ee3091b99fb4c280b65b6d2d53e3023a208d43f13d0b02b5fc74b2eb0eac",
+      "approved": true
+    },
+    {
+      "id": "ecosystem-population-dashboard",
+      "category": "data_viz",
+      "source_path": "data_viz/ecosystem-population-dashboard.html",
+      "fragment_path": "data_viz/ecosystem-population-dashboard.fragment.html",
+      "title": "Ecosystem population dashboard",
+      "sha256": "6ca9d9772495ca6cbecb8dc7a04991bfc4f2b0fb8e7fc1d1bd7e9fbcb2cb4436",
+      "approved": true
+    },
+    {
+      "id": "personal-finance-overview",
+      "category": "data_viz",
+      "source_path": "data_viz/personal-finance-overview.html",
+      "fragment_path": "data_viz/personal-finance-overview.fragment.html",
+      "title": "Personal finance overview",
+      "sha256": "e100ca4a9310d0bcba01f95083f9b51c14bba56e45887e564a5356cc19d09e90",
+      "approved": true
+    },
+    {
+      "id": "personal-fitness-dashboard",
+      "category": "data_viz",
+      "source_path": "data_viz/personal-fitness-dashboard.html",
+      "fragment_path": "data_viz/personal-fitness-dashboard.fragment.html",
+      "title": "Personal fitness dashboard",
+      "sha256": "61379349aba6426315ab9036d6608c68452c163ae5b0f31ebdb68f77b24a3c01",
+      "approved": true
+    },
+    {
+      "id": "weather-week-ahead-dashboard",
+      "category": "data_viz",
+      "source_path": "data_viz/weather-week-ahead-dashboard.html",
+      "fragment_path": "data_viz/weather-week-ahead-dashboard.fragment.html",
+      "title": "Weather week-ahead dashboard",
+      "sha256": "54c286d30fadb5b92e6a8e1ee72dd13410d708a1a638a31fb09d8229ed1c2602",
+      "approved": true
+    },
+    {
+      "id": "cellular-respiration-pathway",
+      "category": "diagram",
+      "source_path": "diagram/cellular-respiration-pathway.html",
+      "fragment_path": "diagram/cellular-respiration-pathway.fragment.html",
+      "title": "Cellular respiration pathway",
+      "sha256": "cec9a31f4370e28bc7264d8b1603f5f1e0fc2da3810d25e65bd6e688276195b7",
+      "approved": true
+    },
+    {
+      "id": "neural-network-architecture",
+      "category": "diagram",
+      "source_path": "diagram/neural-network-architecture.html",
+      "fragment_path": "diagram/neural-network-architecture.fragment.html",
+      "title": "Neural network architecture",
+      "sha256": "64561aed91d41d6cce5c404e93c3bbc0a98aa45f218f76d27c154ab4d5a9e98e",
+      "approved": true
+    },
+    {
+      "id": "org-hierarchy",
+      "category": "diagram",
+      "source_path": "diagram/org-hierarchy.html",
+      "fragment_path": "diagram/org-hierarchy.fragment.html",
+      "title": "Organizational hierarchy",
+      "sha256": "a883b5b25e73fa926f9d3cadb5f6af74eecf2809b3a55f3090924147298a221d",
+      "approved": true
+    },
+    {
+      "id": "tcp-three-way-handshake",
+      "category": "diagram",
+      "source_path": "diagram/tcp-three-way-handshake.html",
+      "fragment_path": "diagram/tcp-three-way-handshake.fragment.html",
+      "title": "TCP three-way handshake",
+      "sha256": "106258e92c62950140539073e7f19cd7c30aa5dffd09bd7fa2108db11f7fc13b",
+      "approved": true
+    },
+    {
+      "id": "traffic-light-fsm",
+      "category": "diagram",
+      "source_path": "diagram/traffic-light-fsm.html",
+      "fragment_path": "diagram/traffic-light-fsm.fragment.html",
+      "title": "Traffic light finite state machine",
+      "sha256": "492a9fb24770769641d57e919adf0258b5b9b1222410183d8b51a16f6bbdfedc",
+      "approved": true
+    },
+    {
+      "id": "water-cycle",
+      "category": "diagram",
+      "source_path": "diagram/water-cycle.html",
+      "fragment_path": "diagram/water-cycle.fragment.html",
+      "title": "Water cycle",
+      "sha256": "afa875a6e8017ea9a636c7eb0821643a0ec4b48fc738bc569e9e8f8c1aad6052",
+      "approved": true
+    },
+    {
+      "id": "flashcard-vocabulary-matcher",
+      "category": "game",
+      "source_path": "game/flashcard-vocabulary-matcher.html",
+      "fragment_path": "game/flashcard-vocabulary-matcher.fragment.html",
+      "title": "Flashcard vocabulary matcher",
+      "sha256": "744770a154e335a8a29cfbf4c7e7a69639216f01150753bb11b455065c91b011",
+      "approved": true
+    },
+    {
+      "id": "multiplication-facts-drill",
+      "category": "game",
+      "source_path": "game/multiplication-facts-drill.html",
+      "fragment_path": "game/multiplication-facts-drill.fragment.html",
+      "title": "Multiplication facts drill",
+      "sha256": "0fb769359020cc5660118cf6ee9d59e89d126398855a3c6955f640f1b1675b9c",
+      "approved": true
+    },
+    {
+      "id": "periodic-table-element-matching",
+      "category": "game",
+      "source_path": "game/periodic-table-element-matching.html",
+      "fragment_path": "game/periodic-table-element-matching.fragment.html",
+      "title": "Periodic table element matching game",
+      "sha256": "ad265c83502b5fffe989dc6cacf1be28e8ec030c245aada01fac116f40f08229",
+      "approved": true
+    },
+    {
+      "id": "timed-math-sprint",
+      "category": "game",
+      "source_path": "game/timed-math-sprint.html",
+      "fragment_path": "game/timed-math-sprint.fragment.html",
+      "title": "Timed math sprint",
+      "sha256": "fc8c3bc3113bae3379cbb9c030c273942bd14a45603dc86688c800c20c53aabd",
+      "approved": true
+    },
+    {
+      "id": "timeline-event-sort",
+      "category": "game",
+      "source_path": "game/timeline-event-sort.html",
+      "fragment_path": "game/timeline-event-sort.fragment.html",
+      "title": "Timeline event sort",
+      "sha256": "d67eb608b513f79c8387c1257b7394f7a3aa3da1b44e234d5b511295b128682b",
+      "approved": true
+    },
+    {
+      "id": "true-false-science-myths",
+      "category": "game",
+      "source_path": "game/true-false-science-myths.html",
+      "fragment_path": "game/true-false-science-myths.fragment.html",
+      "title": "True or false science myths quiz",
+      "sha256": "ce1124d79df192463f0ddf22eac58283e68c93f04ada9890346a7dd6108c93a2",
+      "approved": true
+    },
+    {
+      "id": "bayes-theorem-calculator",
+      "category": "interactive_sim",
+      "source_path": "interactive_sim/bayes-theorem-calculator.html",
+      "fragment_path": "interactive_sim/bayes-theorem-calculator.fragment.html",
+      "title": "Bayes' theorem calculator",
+      "sha256": "e42abf087853c21ee8024ef69674fd2e5010452fe63929e5ddde6d29ff9d36f8",
+      "approved": true
+    },
+    {
+      "id": "central-limit-theorem-sampler",
+      "category": "interactive_sim",
+      "source_path": "interactive_sim/central-limit-theorem-sampler.html",
+      "fragment_path": "interactive_sim/central-limit-theorem-sampler.fragment.html",
+      "title": "Central Limit Theorem sampler",
+      "sha256": "b18d6c8a12d41cc9762c988f4e803b66487d534b77817adab3160bdfbe69830b",
+      "approved": true
+    },
+    {
+      "id": "compound-vs-simple-interest",
+      "category": "interactive_sim",
+      "source_path": "interactive_sim/compound-vs-simple-interest.html",
+      "fragment_path": "interactive_sim/compound-vs-simple-interest.fragment.html",
+      "title": "Compound interest vs. simple interest",
+      "sha256": "0f8dc6ff1ee8a6f915c0e4a2707dc3450ae1d863b315447aae6f792b2cf54d0b",
+      "approved": true
+    },
+    {
+      "id": "function-derivative-explorer",
+      "category": "interactive_sim",
+      "source_path": "interactive_sim/function-derivative-explorer.html",
+      "fragment_path": "interactive_sim/function-derivative-explorer.fragment.html",
+      "title": "Function / derivative explorer",
+      "sha256": "10989918e564367959cddd79d7140ab9738a130c9e136bb11b097776dfa0958b",
+      "approved": true
+    },
+    {
+      "id": "gradient-descent-2d",
+      "category": "interactive_sim",
+      "source_path": "interactive_sim/gradient-descent-2d.html",
+      "fragment_path": "interactive_sim/gradient-descent-2d.fragment.html",
+      "title": "Gradient descent on a 2D loss surface",
+      "sha256": "67fd93b36c46bb277daea87b0328f09b3c29819c1fcbc919594c3b4ef031434e",
+      "approved": true
+    },
+    {
+      "id": "ph-titration-curve",
+      "category": "interactive_sim",
+      "source_path": "interactive_sim/ph-titration-curve.html",
+      "fragment_path": "interactive_sim/ph-titration-curve.fragment.html",
+      "title": "pH / titration curve",
+      "sha256": "8276e9956c5a3b351a8a568c62b9d8c591f114e0937af855c26a039d6cfcaf99",
+      "approved": true
+    },
+    {
+      "id": "population-growth-models",
+      "category": "interactive_sim",
+      "source_path": "interactive_sim/population-growth-models.html",
+      "fragment_path": "interactive_sim/population-growth-models.fragment.html",
+      "title": "Population growth: linear vs. exponential vs. logistic",
+      "sha256": "20fb8a6f900eb6e07b33923d1de811acb2f67cd123a1309c852a535e84a67636",
+      "approved": true
+    },
+    {
+      "id": "simple-harmonic-motion",
+      "category": "interactive_sim",
+      "source_path": "interactive_sim/simple-harmonic-motion.html",
+      "fragment_path": "interactive_sim/simple-harmonic-motion.fragment.html",
+      "title": "Simple harmonic motion (spring-mass)",
+      "sha256": "51be17ab15a91343d60098aa5800b21aa7525abfdac5a89581471619bf6323c1",
+      "approved": true
+    },
+    {
+      "id": "supply-demand-equilibrium",
+      "category": "interactive_sim",
+      "source_path": "interactive_sim/supply-demand-equilibrium.html",
+      "fragment_path": "interactive_sim/supply-demand-equilibrium.fragment.html",
+      "title": "Supply and demand equilibrium",
+      "sha256": "15ddabc400ea236106e33fc044e2dbf2448807803bfbddda378d9db97495f9cc",
+      "approved": true
+    },
+    {
+      "id": "vector-projection",
+      "category": "interactive_sim",
+      "source_path": "interactive_sim/vector-projection.html",
+      "fragment_path": "interactive_sim/vector-projection.fragment.html",
+      "title": "Vector projection",
+      "sha256": "09e5226f79ed573e9e0ed01858e00700de5ed9a64e9df9ef73f25cb63095eec9",
+      "approved": true
+    },
+    {
+      "id": "habit-tracker-home-screen",
+      "category": "mockup",
+      "source_path": "mockup/habit-tracker-home-screen.html",
+      "fragment_path": "mockup/habit-tracker-home-screen.fragment.html",
+      "title": "Habit tracker mobile home screen",
+      "sha256": "4f8a0c5bef154d7f1476505e5e5e5ac18990eb30a817d1aa3904f5368aaf73ee",
+      "approved": true
+    },
+    {
+      "id": "notification-inbox-list",
+      "category": "mockup",
+      "source_path": "mockup/notification-inbox-list.html",
+      "fragment_path": "mockup/notification-inbox-list.fragment.html",
+      "title": "Notification inbox list",
+      "sha256": "b70751d54b821474f97f4a7bb30344fb10b7f6f61dcb62490d6082840660990a",
+      "approved": true
+    },
+    {
+      "id": "pricing-tier-comparison",
+      "category": "mockup",
+      "source_path": "mockup/pricing-tier-comparison.html",
+      "fragment_path": "mockup/pricing-tier-comparison.fragment.html",
+      "title": "Pricing tier comparison",
+      "sha256": "cc32251f25fe54e23255fe208361585bb46e84aa324fc9441ba195489f379b60",
+      "approved": true
+    },
+    {
+      "id": "settings-panel-with-toggles",
+      "category": "mockup",
+      "source_path": "mockup/settings-panel-with-toggles.html",
+      "fragment_path": "mockup/settings-panel-with-toggles.fragment.html",
+      "title": "Settings panel with toggles",
+      "sha256": "3b5c95bb5e943dd1c78bfa8f5fa35cb61da2cdf86904a82753956154a653ca89",
+      "approved": true
+    },
+    {
+      "id": "signup-form",
+      "category": "mockup",
+      "source_path": "mockup/signup-form.html",
+      "fragment_path": "mockup/signup-form.fragment.html",
+      "title": "Create account form",
+      "sha256": "a74a1b2e958a951c8f94e8d43419a7f448200dd552bacbc1c2f1707f91ed9fb1",
+      "approved": true
+    },
+    {
+      "id": "student-progress-card",
+      "category": "mockup",
+      "source_path": "mockup/student-progress-card.html",
+      "fragment_path": "mockup/student-progress-card.fragment.html",
+      "title": "Student progress card component",
+      "sha256": "62170739126ecc19ef6fb531a4a005cdd167d67a698ed8106f85d04827bda2a3",
+      "approved": true
+    }
+  ]
+}

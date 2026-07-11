@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TCP three-way handshake</title>
+  <style>
+    :root {
+      --surface-0: transparent;
+      --surface-1: #f5f5f3;
+      --surface-2: #ffffff;
+      --text-primary: #1e1e1c;
+      --text-secondary: #6b6b66;
+      --text-muted: #9c9c96;
+      --border: #e3e3df;
+      --border-strong: #c4c4be;
+      --border-accent: #2a78d6;
+      --bg-accent: #e8f1fb;
+      --text-accent: #2a78d6;
+      --bg-danger: #fceaea;
+      --text-danger: #d03b3b;
+      --bg-success: #e6f7e6;
+      --text-success: #0ca30c;
+      --bg-warning: #fff6e0;
+      --text-warning: #c98500;
+      --radius: 8px;
+      --msg-syn: #2a78d6;
+      --msg-synack: #1baf7a;
+      --msg-ack: #eda100;
+      --lifeline: #c4c4be;
+      --actor-fill: #f5f5f3;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface-0: transparent;
+        --surface-1: #2a2a28;
+        --surface-2: #323230;
+        --text-primary: #f0efec;
+        --text-secondary: #a8a8a2;
+        --text-muted: #7a7a74;
+        --border: #3f3f3c;
+        --border-strong: #555552;
+        --border-accent: #3987e5;
+        --bg-accent: #1a2a3d;
+        --text-accent: #3987e5;
+        --bg-danger: #3d2222;
+        --text-danger: #e66767;
+        --bg-success: #1a2e1a;
+        --text-success: #0ca30c;
+        --bg-warning: #3d3520;
+        --text-warning: #c98500;
+        --msg-syn: #3987e5;
+        --msg-synack: #199e70;
+        --msg-ack: #c98500;
+        --lifeline: #555552;
+        --actor-fill: #2a2a28;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 1rem;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 1.7;
+      color: var(--text-primary);
+      background: var(--surface-0);
+    }
+
+    .widget {
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+
+    button {
+      padding: 8px 16px;
+      border-radius: var(--radius);
+      border: none;
+      background: var(--text-accent);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    button.secondary {
+      background: var(--surface-1);
+      color: var(--text-primary);
+      border: 0.5px solid var(--border);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button:focus-visible {
+      outline: 1.5px solid var(--border-accent);
+      outline-offset: 2px;
+    }
+
+    .step-readout {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-left: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 16px;
+      height: 3px;
+      border-radius: 1px;
+      flex-shrink: 0;
+    }
+
+    .swatch.syn { background: var(--msg-syn); }
+    .swatch.synack { background: var(--msg-synack); }
+    .swatch.ack { background: var(--msg-ack); }
+
+    .svg-wrap {
+      width: 100%;
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      overflow: hidden;
+    }
+
+    .svg-wrap svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .msg-group {
+      opacity: 0.18;
+      transition: opacity 0.15s linear;
+    }
+
+    .msg-group.is-visible {
+      opacity: 1;
+    }
+
+    .msg-group.is-active .msg-arrow {
+      stroke-width: 2.5;
+    }
+
+    .caption {
+      margin: 0.75rem 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      min-height: 2.6em;
+    }
+
+    .detail {
+      margin: 0.5rem 0 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      line-height: 1.5;
+      min-height: 1.5em;
+    }
+  </style>
+</head>
+<body>
+  <div class="widget">
+    <div class="controls">
+      <button type="button" id="btn-next">Step</button>
+      <button type="button" id="btn-reset" class="secondary">Reset</button>
+      <span id="step-readout" class="step-readout">Step 0 of 3</span>
+    </div>
+
+    <div class="legend" aria-hidden="true">
+      <div class="legend-item"><span class="swatch syn"></span><span>SYN</span></div>
+      <div class="legend-item"><span class="swatch synack"></span><span>SYN-ACK</span></div>
+      <div class="legend-item"><span class="swatch ack"></span><span>ACK</span></div>
+    </div>
+
+    <div class="svg-wrap" id="svg-host"></div>
+
+    <p id="caption" class="caption">Press step to send the first handshake segment.</p>
+    <p id="detail" class="detail"></p>
+  </div>
+
+  <script>
+(function () {
+  const MESSAGES = [
+    {
+      id: 'syn',
+      label: 'SYN',
+      from: 'client',
+      to: 'server',
+      color: 'var(--msg-syn)',
+      caption: 'Client opens the handshake by sending SYN to request a connection.',
+      detail: 'Client → Server · SYN · seq = x · no payload'
+    },
+    {
+      id: 'synack',
+      label: 'SYN-ACK',
+      from: 'server',
+      to: 'client',
+      color: 'var(--msg-synack)',
+      caption: 'Server acknowledges the request and offers its own sequence number.',
+      detail: 'Server → Client · SYN-ACK · seq = y · ack = x + 1'
+    },
+    {
+      id: 'ack',
+      label: 'ACK',
+      from: 'client',
+      to: 'server',
+      color: 'var(--msg-ack)',
+      caption: 'Client acknowledges the server — connection is established (ESTABLISHED).',
+      detail: 'Client → Server · ACK · seq = x + 1 · ack = y + 1'
+    }
+  ];
+
+  const VB_W = 640;
+  const VB_H = 420;
+  const CLIENT_X = 160;
+  const SERVER_X = 480;
+  const ACTOR_TOP = 36;
+  const ACTOR_H = 36;
+  const ACTOR_W = 100;
+  const LIFE_TOP = ACTOR_TOP + ACTOR_H + 8;
+  const LIFE_BOTTOM = 380;
+  const MSG_YS = [130, 220, 310];
+
+  let step = 0; // number of messages currently visible (0..3)
+
+  const btnNext = document.getElementById('btn-next');
+  const btnReset = document.getElementById('btn-reset');
+  const stepReadout = document.getElementById('step-readout');
+  const caption = document.getElementById('caption');
+  const detail = document.getElementById('detail');
+
+  function actorBox(cx, label) {
+    const x = cx - ACTOR_W / 2;
+    const y = ACTOR_TOP;
+    return (
+      '<g>' +
+      '<rect x="' + x + '" y="' + y + '" width="' + ACTOR_W + '" height="' + ACTOR_H +
+      '" rx="8" fill="var(--actor-fill)" stroke="var(--border-strong)" stroke-width="1" />' +
+      '<text x="' + cx + '" y="' + (y + ACTOR_H / 2) +
+      '" text-anchor="middle" dominant-baseline="middle" ' +
+      'fill="var(--text-primary)" font-size="14" font-weight="500" ' +
+      'font-family="system-ui, sans-serif">' + label + '</text>' +
+      '</g>'
+    );
+  }
+
+  function lifeline(cx) {
+    return (
+      '<line x1="' + cx + '" y1="' + LIFE_TOP + '" x2="' + cx + '" y2="' + LIFE_BOTTOM +
+      '" stroke="var(--lifeline)" stroke-width="1.5" stroke-dasharray="6 5" />'
+    );
+  }
+
+  function messageGroup(msg, y, index) {
+    const fromX = msg.from === 'client' ? CLIENT_X : SERVER_X;
+    const toX = msg.to === 'client' ? CLIENT_X : SERVER_X;
+    const midX = (fromX + toX) / 2;
+    const marker = msg.from === 'client' ? 'url(#arrow-right)' : 'url(#arrow-left)';
+    // Use a single marker oriented auto
+    const markerId = 'arrow-' + msg.id;
+
+    return (
+      '<g class="msg-group" id="msg-' + msg.id + '" data-index="' + index + '">' +
+      '<defs>' +
+      '<marker id="' + markerId + '" viewBox="0 0 10 10" refX="9" refY="5" ' +
+      'markerWidth="7" markerHeight="7" orient="auto">' +
+      '<path d="M 0 0 L 10 5 L 0 10 z" fill="' + msg.color + '" />' +
+      '</marker>' +
+      '</defs>' +
+      '<line class="msg-arrow" x1="' + fromX + '" y1="' + y +
+      '" x2="' + toX + '" y2="' + y +
+      '" stroke="' + msg.color + '" stroke-width="2" marker-end="url(#' + markerId + ')" />' +
+      '<text x="' + midX + '" y="' + (y - 12) +
+      '" text-anchor="middle" fill="' + msg.color +
+      '" font-size="13" font-weight="500" font-family="system-ui, sans-serif">' +
+      msg.label +
+      '</text>' +
+      // step number badge
+      '<circle cx="' + (Math.min(fromX, toX) + 28) + '" cy="' + y +
+      '" r="10" fill="var(--surface-2)" stroke="' + msg.color + '" stroke-width="1.5" />' +
+      '<text x="' + (Math.min(fromX, toX) + 28) + '" y="' + y +
+      '" text-anchor="middle" dominant-baseline="middle" fill="' + msg.color +
+      '" font-size="11" font-weight="500" font-family="system-ui, sans-serif">' +
+      (index + 1) +
+      '</text>' +
+      '</g>'
+    );
+  }
+
+  function buildSvg() {
+    let msgs = '';
+    MESSAGES.forEach(function (m, i) {
+      msgs += messageGroup(m, MSG_YS[i], i);
+    });
+
+    // Activation bars when connection progresses (optional visual depth)
+    const actW = 10;
+
+    document.getElementById('svg-host').innerHTML =
+      '<svg role="img" viewBox="0 0 ' + VB_W + ' ' + VB_H + '" xmlns="http://www.w3.org/2000/svg">' +
+      '<title>TCP three-way handshake sequence diagram</title>' +
+      '<desc>Sequence diagram of client and server exchanging SYN, SYN-ACK, and ACK to establish a TCP connection. Use the step button to reveal each message.</desc>' +
+      actorBox(CLIENT_X, 'Client') +
+      actorBox(SERVER_X, 'Server') +
+      lifeline(CLIENT_X) +
+      lifeline(SERVER_X) +
+      // closed state labels at bottom
+      '<text x="' + CLIENT_X + '" y="' + (LIFE_BOTTOM + 18) +
+      '" text-anchor="middle" fill="var(--text-muted)" font-size="11" ' +
+      'font-family="system-ui, sans-serif" id="client-state">closed</text>' +
+      '<text x="' + SERVER_X + '" y="' + (LIFE_BOTTOM + 18) +
+      '" text-anchor="middle" fill="var(--text-muted)" font-size="11" ' +
+      'font-family="system-ui, sans-serif" id="server-state">listen</text>' +
+      msgs +
+      // hidden activation bars updated via JS classes on groups
+      '<rect id="act-client" x="' + (CLIENT_X - actW / 2) + '" y="' + LIFE_TOP +
+      '" width="' + actW + '" height="0" fill="var(--bg-accent)" stroke="var(--border-accent)" ' +
+      'stroke-width="0.5" opacity="0.85" />' +
+      '<rect id="act-server" x="' + (SERVER_X - actW / 2) + '" y="' + LIFE_TOP +
+      '" width="' + actW + '" height="0" fill="var(--bg-accent)" stroke="var(--border-accent)" ' +
+      'stroke-width="0.5" opacity="0.85" />' +
+      '</svg>';
+  }
+
+  function applyStep() {
+    MESSAGES.forEach(function (m, i) {
+      const el = document.getElementById('msg-' + m.id);
+      if (!el) return;
+      el.classList.toggle('is-visible', i < step);
+      el.classList.toggle('is-active', i === step - 1 && step > 0);
+    });
+
+    stepReadout.textContent = 'Step ' + step + ' of ' + MESSAGES.length;
+    btnNext.disabled = step >= MESSAGES.length;
+    btnNext.textContent = step >= MESSAGES.length ? 'Done' : 'Step';
+
+    const clientState = document.getElementById('client-state');
+    const serverState = document.getElementById('server-state');
+    // Simplified TCP states after each step
+    if (step === 0) {
+      clientState.textContent = 'closed';
+      serverState.textContent = 'listen';
+      caption.textContent = 'Press step to send the first handshake segment.';
+      detail.textContent = '';
+    } else if (step === 1) {
+      clientState.textContent = 'syn-sent';
+      serverState.textContent = 'listen → syn-received';
+      caption.textContent = MESSAGES[0].caption;
+      detail.textContent = MESSAGES[0].detail;
+    } else if (step === 2) {
+      clientState.textContent = 'syn-sent';
+      serverState.textContent = 'syn-received';
+      caption.textContent = MESSAGES[1].caption;
+      detail.textContent = MESSAGES[1].detail;
+    } else {
+      clientState.textContent = 'established';
+      serverState.textContent = 'established';
+      caption.textContent = MESSAGES[2].caption;
+      detail.textContent = MESSAGES[2].detail;
+    }
+
+    // Activation bars grow with progress
+    const actClient = document.getElementById('act-client');
+    const actServer = document.getElementById('act-server');
+    if (actClient && actServer) {
+      if (step === 0) {
+        actClient.setAttribute('height', '0');
+        actServer.setAttribute('height', '0');
+      } else {
+        const yStart = LIFE_TOP + 20;
+        const yEnd = MSG_YS[Math.min(step, MESSAGES.length) - 1] + 20;
+        const h = Math.max(0, yEnd - yStart);
+        actClient.setAttribute('y', String(yStart));
+        actClient.setAttribute('height', String(h));
+        actServer.setAttribute('y', String(yStart));
+        actServer.setAttribute('height', String(step >= 2 ? h : Math.max(0, (MSG_YS[0] + 20) - yStart)));
+        if (step === 1) {
+          actServer.setAttribute('height', '0');
+        }
+      }
+    }
+  }
+
+  function next() {
+    if (step < MESSAGES.length) {
+      step += 1;
+      applyStep();
+    }
+  }
+
+  function reset() {
+    step = 0;
+    applyStep();
+  }
+
+  btnNext.addEventListener('click', next);
+  btnReset.addEventListener('click', reset);
+
+  buildSvg();
+  applyStep();
+})();
+  </script>
+</body>
+</html>

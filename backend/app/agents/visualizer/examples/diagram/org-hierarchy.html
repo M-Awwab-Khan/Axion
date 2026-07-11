@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Organizational hierarchy</title>
+  <!--
+    Standalone review copy: includes full <!DOCTYPE>/<html>/<body> wrapper
+    so it can be opened directly in a browser tab. Before this file is used
+    as a worked example for the runtime code-generation agent, strip these
+    outer wrapper tags back out into a plain fragment (keep the :root /
+    dark-mode variable block).
+  -->
+  <style>
+    :root {
+      --surface-0: transparent;
+      --surface-1: #f5f5f3;
+      --surface-2: #ffffff;
+      --text-primary: #1e1e1c;
+      --text-secondary: #6b6b66;
+      --text-muted: #9c9c96;
+      --border: #e3e3df;
+      --border-strong: #c4c4be;
+      --border-accent: #2a78d6;
+      --bg-accent: #e8f1fb;
+      --text-accent: #2a78d6;
+      --bg-danger: #fceaea;
+      --text-danger: #d03b3b;
+      --bg-success: #e6f7e6;
+      --text-success: #0ca30c;
+      --bg-warning: #fff6e0;
+      --text-warning: #c98500;
+      --radius: 8px;
+      --edge: #c4c4be;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface-0: transparent;
+        --surface-1: #2a2a28;
+        --surface-2: #323230;
+        --text-primary: #f0efec;
+        --text-secondary: #a8a8a2;
+        --text-muted: #7a7a74;
+        --border: #3f3f3c;
+        --border-strong: #555552;
+        --border-accent: #3987e5;
+        --bg-accent: #1a2a3d;
+        --text-accent: #3987e5;
+        --bg-danger: #3d2222;
+        --text-danger: #e66767;
+        --bg-success: #1a2e1a;
+        --text-success: #0ca30c;
+        --bg-warning: #3d3520;
+        --text-warning: #c98500;
+        --edge: #555552;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 1rem;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 1.7;
+      color: var(--text-primary);
+      background: var(--surface-0);
+    }
+
+    .widget {
+      max-width: 1040px;
+      margin: 0 auto;
+    }
+
+    .svg-wrap {
+      width: 100%;
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      overflow: hidden;
+    }
+
+    .svg-wrap svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .caption {
+      margin: 0.75rem 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="widget">
+    <div class="svg-wrap" id="svg-host"></div>
+
+    <p class="caption">Sample reporting structure · CEO at top, three VPs, two to three managers per division.</p>
+  </div>
+
+  <script>
+(function () {
+  // ---- Org hierarchy (tree) ----
+  // Three levels: CEO -> VPs -> managers. Box size is fixed; layout()
+  // assigns x by even split of the parent's width across children, y by
+  // depth level (diagram spec: tree/hierarchy strategy).
+  var TREE = {
+    name: "CEO",
+    role: "Chief executive",
+    level: 0,
+    children: [
+      {
+        name: "VP Engineering",
+        role: "Technology",
+        level: 1,
+        children: [
+          { name: "Platform",   role: "Manager", level: 2, children: [] },
+          { name: "Product",    role: "Manager", level: 2, children: [] },
+          { name: "Infrastructure", role: "Manager", level: 2, children: [] }
+        ]
+      },
+      {
+        name: "VP Operations",
+        role: "Operations",
+        level: 1,
+        children: [
+          { name: "Logistics", role: "Manager", level: 2, children: [] },
+          { name: "Facilities", role: "Manager", level: 2, children: [] }
+        ]
+      },
+      {
+        name: "VP Finance",
+        role: "Finance",
+        level: 1,
+        children: [
+          { name: "Accounting", role: "Manager", level: 2, children: [] },
+          { name: "Planning",   role: "Manager", level: 2, children: [] },
+          { name: "Treasury",   role: "Manager", level: 2, children: [] }
+        ]
+      }
+    ]
+  };
+
+  // ---- Canvas + node geometry ----
+  var PAD_X = 24;
+  var PAD_TOP = 28;
+  var BOX_W = 140;
+  var BOX_H = 52;
+  var ROW_GAP = 54; // vertical gap between bottom of one row and top of next
+  var SIBLING_GAP = 16; // horizontal gap between sibling boxes
+
+  // y-center of each level
+  var LEVEL_Y = [
+    PAD_TOP + BOX_H / 2,
+    PAD_TOP + BOX_H + ROW_GAP + BOX_H / 2,
+    PAD_TOP + 2 * (BOX_H + ROW_GAP) + BOX_H / 2
+  ];
+
+  // ---- Layout: assign x by recursive width allocation ----
+  // Each subtree claims a width; within it, children are spaced evenly
+  // so leaves never overlap and parent sits centered over its children.
+  function subtreeWidth(node) {
+    if (!node.children || node.children.length === 0) {
+      return BOX_W;
+    }
+    var total = (node.children.length - 1) * SIBLING_GAP;
+    for (var i = 0; i < node.children.length; i++) {
+      total += subtreeWidth(node.children[i]);
+    }
+    return Math.max(BOX_W, total);
+  }
+
+  function assignX(node, leftEdge) {
+    var w = subtreeWidth(node);
+    if (!node.children || node.children.length === 0) {
+      node._cx = leftEdge + w / 2;
+      node._subW = w;
+      return;
+    }
+    // pack children left to right within this subtree's width
+    var childrenW = 0;
+    for (var i = 0; i < node.children.length; i++) {
+      childrenW += subtreeWidth(node.children[i]);
+    }
+    childrenW += (node.children.length - 1) * SIBLING_GAP;
+
+    var cursor = leftEdge + (w - childrenW) / 2;
+    for (var j = 0; j < node.children.length; j++) {
+      var cw = subtreeWidth(node.children[j]);
+      assignX(node.children[j], cursor);
+      cursor += cw + SIBLING_GAP;
+    }
+    // parent centered over its children span
+    node._cx = leftEdge + w / 2;
+    node._subW = w;
+  }
+
+  // Lay the tree out starting at the left padding, then derive the viewBox
+  // width from how far right the content actually extends. This makes
+  // overflow structurally impossible regardless of how many nodes exist.
+  assignX(TREE, PAD_X);
+  var totalW = TREE._subW;
+  var VB_W = Math.ceil(2 * PAD_X + totalW);
+  var VB_H = Math.ceil(LEVEL_Y[LEVEL_Y.length - 1] + BOX_H / 2 + PAD_TOP);
+
+  // Flatten for rendering
+  var nodes = [];
+  var edges = [];
+  (function walk(node, parent) {
+    node._cy = LEVEL_Y[node.level];
+    nodes.push(node);
+    if (parent) {
+      edges.push({ from: parent, to: node });
+    }
+    if (node.children) {
+      for (var i = 0; i < node.children.length; i++) {
+        walk(node.children[i], node);
+      }
+    }
+  })(TREE, null);
+
+  // ---- Render ----
+  // Round to keep unrounded floats off the DOM (design-system hard rule).
+  function round(v) {
+    return Math.round(v * 1000) / 1000;
+  }
+
+  function esc(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  function roundRectPath(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    return (
+      "M" + (x + r) + "," + y +
+      " H" + (x + w - r) +
+      " Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) +
+      " V" + (y + h - r) +
+      " Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) +
+      " H" + (x + r) +
+      " Q" + x + "," + (y + h) + " " + x + "," + (y + h - r) +
+      " V" + (y + r) +
+      " Q" + x + "," + y + " " + (x + r) + "," + y +
+      " Z"
+    );
+  }
+
+  // Orthogonal connectors: parent bottom -> child top via a midline.
+  var midYs = [
+    LEVEL_Y[0] + BOX_H / 2 + ROW_GAP / 2, // between level 0 and 1
+    LEVEL_Y[1] + BOX_H / 2 + ROW_GAP / 2  // between level 1 and 2
+  ];
+
+  var edgesSvg = "";
+  for (var e = 0; e < edges.length; e++) {
+    var p = edges[e].from;
+    var c = edges[e].to;
+    var px = round(p._cx);
+    var pyBottom = round(p._cy + BOX_H / 2);
+    var cx = round(c._cx);
+    var cyTop = round(c._cy - BOX_H / 2);
+    var midY = round(midYs[p.level]);
+    edgesSvg +=
+      '<path class="link" d="M' + px + "," + pyBottom +
+      " L" + px + "," + midY +
+      " L" + cx + "," + midY +
+      " L" + cx + "," + cyTop +
+      '" fill="none" stroke="var(--edge)" stroke-width="1.5" />';
+  }
+
+  var nodesSvg = "";
+  for (var n = 0; n < nodes.length; n++) {
+    var nd = nodes[n];
+    var x = round(nd._cx - BOX_W / 2);
+    var y = round(nd._cy - BOX_H / 2);
+    var isC = nd.level === 0;
+    var strokeW = isC ? 2 : 1;
+    nodesSvg +=
+      '<g>' +
+      '<path d="' + roundRectPath(x, y, BOX_W, BOX_H, 8) +
+      '" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="' + strokeW + '" />' +
+      '<text x="' + round(nd._cx) + '" y="' + round(nd._cy - 7) +
+      '" text-anchor="middle" dominant-baseline="middle" ' +
+      'fill="var(--text-primary)" font-size="13" font-weight="500" ' +
+      'font-family="system-ui, sans-serif">' + esc(nd.name) + "</text>" +
+      '<text x="' + round(nd._cx) + '" y="' + round(nd._cy + 11) +
+      '" text-anchor="middle" dominant-baseline="middle" ' +
+      'fill="var(--text-secondary)" font-size="11" ' +
+      'font-family="system-ui, sans-serif">' + esc(nd.role) + "</text>" +
+      "</g>";
+  }
+
+  document.getElementById("svg-host").innerHTML =
+    '<svg role="img" viewBox="0 0 ' + VB_W + " " + VB_H +
+    '" xmlns="http://www.w3.org/2000/svg">' +
+    "<title>Organizational hierarchy chart</title>" +
+    "<desc>A sample company org chart with a CEO at the top, three VPs reporting to them, and two to three managers reporting to each VP.</desc>" +
+    edgesSvg +
+    nodesSvg +
+    "</svg>";
+})();
+  </script>
+</body>
+</html>

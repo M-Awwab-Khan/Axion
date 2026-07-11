@@ -1,0 +1,312 @@
+<style>
+* { box-sizing: border-box; }
+
+    
+
+    .widget {
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+
+    button {
+      padding: 8px 16px;
+      border-radius: var(--radius);
+      border: none;
+      background: var(--text-accent);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    button.secondary {
+      background: var(--surface-1);
+      color: var(--text-primary);
+      border: 0.5px solid var(--border);
+    }
+
+    button:focus-visible {
+      outline: 1.5px solid var(--border-accent);
+      outline-offset: 2px;
+    }
+
+    .step-readout {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-left: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .swatch.line {
+      width: 16px;
+      height: 3px;
+      border-radius: 1px;
+    }
+
+    .swatch.red { background: var(--state-red); }
+    .swatch.green { background: var(--state-green); }
+    .swatch.yellow { background: var(--state-yellow); }
+    .swatch.active { background: var(--text-accent); }
+
+    .svg-wrap {
+      width: 100%;
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      overflow: hidden;
+    }
+
+    .svg-wrap svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    /* nodes */
+    .node circle {
+      fill: var(--surface-2);
+      stroke: var(--border-strong);
+      stroke-width: 1.5px;
+      transition: stroke-width 120ms ease, fill 120ms ease, stroke 120ms ease;
+    }
+    .node text {
+      font-size: 14px;
+      font-weight: 500;
+      text-anchor: middle;
+      dominant-baseline: middle;
+      fill: var(--text-primary);
+      font-family: system-ui, sans-serif;
+    }
+    .node.active circle {
+      stroke-width: 3.5px;
+    }
+    /* active state tints reuse the tint tokens (color paired with its label) */
+    .node.red.active circle    { stroke: var(--state-red);    fill: var(--bg-danger); }
+    .node.green.active circle  { stroke: var(--state-green);  fill: var(--bg-success); }
+    .node.yellow.active circle { stroke: var(--state-yellow); fill: var(--bg-warning); }
+
+    /* edges */
+    .edge {
+      fill: none;
+      stroke: var(--edge);
+      stroke-width: 1.5px;
+      transition: stroke 120ms ease, stroke-width 120ms ease;
+    }
+    .edge.active {
+      stroke: var(--text-accent);
+      stroke-width: 3px;
+    }
+
+    /* marker fills (CSS, so the vars resolve reliably) */
+    #arrow path        { fill: var(--text-muted); }
+    #arrow-active path { fill: var(--text-accent); }
+
+    .caption {
+      margin: 0.75rem 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+</style>
+
+<div class="widget">
+    <div class="controls">
+      <button type="button" id="next-btn">Next state</button>
+      <button type="button" id="reset-btn" class="secondary">Reset</button>
+      <span id="step-readout" class="step-readout">Current state: red</span>
+    </div>
+
+    <div class="legend" aria-hidden="true">
+      <div class="legend-item"><span class="swatch red"></span><span>red · stop</span></div>
+      <div class="legend-item"><span class="swatch green"></span><span>green · go</span></div>
+      <div class="legend-item"><span class="swatch yellow"></span><span>yellow · yield</span></div>
+      <div class="legend-item"><span class="swatch line active"></span><span>active transition</span></div>
+    </div>
+
+    <div class="svg-wrap">
+      
+      <svg id="fsm" viewBox="0 0 800 500" role="img" aria-labelledby="fsm-title fsm-desc">
+        <desc id="fsm-desc">The machine cycles red to green to yellow and back to red; the active state and its outgoing transition are highlighted.</desc>
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
+                  markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" />
+          </marker>
+          <marker id="arrow-active" viewBox="0 0 10 10" refX="9" refY="5"
+                  markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" />
+          </marker>
+        </defs>
+        <g id="edges"></g>
+        <g id="nodes"></g>
+      </svg>
+    </div>
+
+    <p class="caption">Three-state cycle · red → green → yellow → red · press next state to advance the active state and its outgoing transition.</p>
+  </div>
+
+  <script>
+(function () {
+  "use strict";
+
+  // ---- State machine definition ----
+  // Order matters: this is the cycle direction. red -> green -> yellow -> red.
+  var states = ["red", "green", "yellow"];
+
+  // ---- Cyclical layout: n states evenly around a circle ----
+  var cx = 400, cy = 250, r = 150, nodeRadius = 46;
+  var N = states.length;
+
+  var positions = states.map(function (s, i) {
+    var theta = (2 * Math.PI * i / N) - Math.PI / 2; // start at top (red)
+    return {
+      name: s,
+      x: cx + r * Math.cos(theta),
+      y: cy + r * Math.sin(theta)
+    };
+  });
+
+  // ---- Build nodes ----
+  var nodesG = document.getElementById("nodes");
+  positions.forEach(function (p) {
+    var g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    g.setAttribute("class", "node " + p.name);
+    g.setAttribute("data-state", p.name);
+    g.setAttribute("transform", "translate(" + round(p.x) + "," + round(p.y) + ")");
+
+    var c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    c.setAttribute("r", nodeRadius);
+    g.appendChild(c);
+
+    var t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    t.textContent = p.name;
+    g.appendChild(t);
+
+    nodesG.appendChild(g);
+  });
+
+  // ---- Build edges (gentle arcs between consecutive states) ----
+  // Edge i goes from states[i] -> states[(i+1) % N].
+  var edgesG = document.getElementById("edges");
+  var edges = [];
+  for (var i = 0; i < N; i++) {
+    var from = positions[i];
+    var to = positions[(i + 1) % N];
+    var d = arcPath(from, to, cx, cy, r, nodeRadius);
+
+    var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("class", "edge");
+    path.setAttribute("data-from", from.name);
+    path.setAttribute("data-to", to.name);
+    path.setAttribute("d", d);
+    path.setAttribute("marker-end", "url(#arrow)");
+    edgesG.appendChild(path);
+    edges.push(path);
+  }
+
+  // ---- State + render ----
+  var currentIndex = 0;
+  var readout = document.getElementById("step-readout");
+
+  function render() {
+    var activeName = states[currentIndex];
+
+    // nodes
+    var nodeEls = nodesG.querySelectorAll(".node");
+    for (var n = 0; n < nodeEls.length; n++) {
+      nodeEls[n].classList.toggle("active",
+        nodeEls[n].getAttribute("data-state") === activeName);
+    }
+
+    // edges: highlight the outgoing edge from the active state
+    for (var e = 0; e < edges.length; e++) {
+      var isActive = edges[e].getAttribute("data-from") === activeName;
+      edges[e].classList.toggle("active", isActive);
+      edges[e].setAttribute("marker-end",
+        isActive ? "url(#arrow-active)" : "url(#arrow)");
+    }
+
+    readout.textContent = "Current state: " + activeName;
+  }
+
+  // ---- Controls ----
+  document.getElementById("next-btn").addEventListener("click", function () {
+    currentIndex = (currentIndex + 1) % N;
+    render();
+  });
+  document.getElementById("reset-btn").addEventListener("click", function () {
+    currentIndex = 0;
+    render();
+  });
+
+  // ---- Geometry helpers ----
+
+  // Round to keep unrounded floats off the DOM (design-system hard rule).
+  function round(v) {
+    return Math.round(v * 1000) / 1000;
+  }
+
+  // Build a slightly outward-bulging arc path between two nodes, trimmed
+  // so it starts/ends just outside the node circles (arrowhead stays clean).
+  function arcPath(from, to, centerC, centerR, radius, pad) {
+    var ax = from.x, ay = from.y, bx = to.x, by = to.y;
+
+    // Trim start/end by `pad` along the line connecting the two nodes.
+    var dx = bx - ax, dy = by - ay;
+    var dist = Math.hypot(dx, dy) || 1;
+    var ux = dx / dist, uy = dy / dist;
+
+    var sx = ax + ux * pad;
+    var sy = ay + uy * pad;
+    var ex = bx - ux * pad;
+    var ey = by - uy * pad;
+
+    // Control point: midpoint pushed slightly outward (away from center)
+    // to give a gentle arc that doesn't overlap the nodes.
+    var mx = (sx + ex) / 2;
+    var my = (sy + ey) / 2;
+    var outLen = radius * 0.18;
+    var nLen = Math.hypot(mx - centerC, my - centerR) || 1;
+    var nx = (mx - centerC) / nLen;
+    var ny = (my - centerR) / nLen;
+    var ctrlX = mx + nx * outLen;
+    var ctrlY = my + ny * outLen;
+
+    return "M" + round(sx) + "," + round(sy) +
+           " Q" + round(ctrlX) + "," + round(ctrlY) +
+           " " + round(ex) + "," + round(ey);
+  }
+
+  render();
+})();
+  </script>

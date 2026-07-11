@@ -1,0 +1,652 @@
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.0/math.min.js"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+    
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    .widget {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 1rem;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 0;
+    }
+
+    .slider-row label {
+      font-size: 14px;
+      color: var(--text-secondary);
+      min-width: 72px;
+    }
+
+    .slider-row input[type="range"] {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .slider-row .readout {
+      font-size: 14px;
+      font-weight: 500;
+      min-width: 52px;
+      text-align: right;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 1rem;
+    }
+
+    .metric {
+      background: var(--surface-1);
+      border-radius: var(--radius);
+      padding: 1rem;
+    }
+
+    .metric p { margin: 0; }
+
+    .metric .label {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .metric .value {
+      font-size: 24px;
+      font-weight: 500;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      word-break: break-all;
+    }
+
+    .metric .value.muted {
+      color: var(--text-muted);
+      font-size: 16px;
+      font-weight: 400;
+    }
+
+    .metric.highlight {
+      border: 2px solid var(--border-accent);
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .visual-card {
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      padding: 1rem 1.25rem;
+    }
+
+    .visual-title {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-primary);
+      margin: 0 0 4px;
+    }
+
+    .visual-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin: 0 0 1rem;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      height: 200px;
+    }
+
+    .canvas-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .prior-row {
+      margin-top: 1.25rem;
+    }
+
+    .prior-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .prior-bar {
+      display: flex;
+      height: 28px;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 0.5px solid var(--border);
+    }
+
+    .prior-bar > div {
+      height: 100%;
+      min-width: 0;
+      transition: flex-grow 0.05s linear;
+    }
+
+    .evidence-labels {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .evidence-labels span {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .formula {
+      margin: 0.75rem 0 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      line-height: 1.5;
+    }
+
+    .caption {
+      margin: 0.75rem 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .caption .error {
+      color: var(--text-danger);
+    }
+
+    @media (max-width: 520px) {
+      .metrics {
+        grid-template-columns: 1fr;
+      }
+    }
+</style>
+
+<div class="widget">
+    <h2 class="sr-only">Interactive Bayes theorem calculator with sliders for prior and likelihoods, showing the posterior probability and how useful evidence compares to total evidence.</h2>
+
+    <div class="controls">
+      <div class="slider-row">
+        <label for="p-a">P(A)</label>
+        <input id="p-a" type="range" min="0.01" max="0.99" step="0.01" value="0.10" />
+        <span id="p-a-out" class="readout">0.10</span>
+      </div>
+      <div class="slider-row">
+        <label for="p-b-a">P(B|A)</label>
+        <input id="p-b-a" type="range" min="0" max="1" step="0.01" value="0.90" />
+        <span id="p-b-a-out" class="readout">0.90</span>
+      </div>
+      <div class="slider-row">
+        <label for="p-b-na">P(B|¬A)</label>
+        <input id="p-b-na" type="range" min="0" max="1" step="0.01" value="0.05" />
+        <span id="p-b-na-out" class="readout">0.05</span>
+      </div>
+    </div>
+
+    <div class="metrics" aria-live="polite">
+      <div class="metric highlight">
+        <p class="label">P(A|B) posterior</p>
+        <p id="m-post" class="value">—</p>
+      </div>
+      <div class="metric">
+        <p class="label">P(B) total evidence</p>
+        <p id="m-pb" class="value">—</p>
+      </div>
+      <div class="metric">
+        <p class="label">Useful / total</p>
+        <p id="m-ratio" class="value">—</p>
+      </div>
+    </div>
+
+    <div class="legend" aria-hidden="true">
+      <div class="legend-item"><span class="swatch" id="swatch-useful"></span><span>Useful · P(A∩B)</span></div>
+      <div class="legend-item"><span class="swatch" id="swatch-noise"></span><span>Noise · P(¬A∩B)</span></div>
+      <div class="legend-item"><span class="swatch" id="swatch-none"></span><span>No evidence · P(¬B)</span></div>
+    </div>
+
+    <div class="visual-card">
+      <p class="visual-title">Evidence among the population</p>
+      <p class="visual-sub">Full area = 1. Highlighted strip = total evidence P(B); blue share of that strip is the posterior.</p>
+
+      <div class="canvas-wrap">
+        <canvas id="plot" role="img" aria-label="Area diagram of the population split into useful evidence, noise evidence, and no evidence, with the posterior as the useful share of total evidence.">Bayes evidence area chart</canvas>
+      </div>
+
+      <div class="evidence-labels">
+        <span id="lbl-useful">Useful: —</span>
+        <span id="lbl-noise">Noise: —</span>
+        <span id="lbl-total">P(B): —</span>
+      </div>
+
+      <div class="prior-row">
+        <div class="prior-label-row">
+          <span>Prior P(A) vs P(¬A)</span>
+          <span id="prior-readout">—</span>
+        </div>
+        <div class="prior-bar" aria-hidden="true">
+          <div id="prior-a"></div>
+          <div id="prior-na"></div>
+        </div>
+      </div>
+    </div>
+
+    <p id="formula" class="formula"></p>
+    <p id="caption" class="caption">Loading…</p>
+  </div>
+
+  <script>
+(function () {
+  const elPA = document.getElementById('p-a');
+  const elPBA = document.getElementById('p-b-a');
+  const elPBNA = document.getElementById('p-b-na');
+  const outPA = document.getElementById('p-a-out');
+  const outPBA = document.getElementById('p-b-a-out');
+  const outPBNA = document.getElementById('p-b-na-out');
+  const mPost = document.getElementById('m-post');
+  const mPb = document.getElementById('m-pb');
+  const mRatio = document.getElementById('m-ratio');
+  const lblUseful = document.getElementById('lbl-useful');
+  const lblNoise = document.getElementById('lbl-noise');
+  const lblTotal = document.getElementById('lbl-total');
+  const priorA = document.getElementById('prior-a');
+  const priorNA = document.getElementById('prior-na');
+  const priorReadout = document.getElementById('prior-readout');
+  const formula = document.getElementById('formula');
+  const caption = document.getElementById('caption');
+  const canvas = document.getElementById('plot');
+  const ctx = canvas.getContext('2d');
+
+  const COLORS = {
+    light: {
+      useful: '#2a78d6',
+      noise: '#e34948',
+      none: 'rgba(128,128,128,0.18)',
+      noneBorder: 'rgba(128,128,128,0.28)',
+      text: '#1e1e1c',
+      muted: '#6b6b66',
+      priorA: '#2a78d6',
+      priorNA: '#9c9c96'
+    },
+    dark: {
+      useful: '#3987e5',
+      noise: '#e66767',
+      none: 'rgba(128,128,128,0.22)',
+      noneBorder: 'rgba(128,128,128,0.35)',
+      text: '#f0efec',
+      muted: '#a8a8a2',
+      priorA: '#3987e5',
+      priorNA: '#7a7a74'
+    }
+  };
+
+  function isDark() {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+
+  function palette() {
+    return isDark() ? COLORS.dark : COLORS.light;
+  }
+
+  function formatProb(v) {
+    if (v == null || !Number.isFinite(v)) return 'undefined';
+    return v.toFixed(2);
+  }
+
+  function formatPct(v) {
+    if (v == null || !Number.isFinite(v)) return 'undefined';
+    return (v * 100).toFixed(1) + '%';
+  }
+
+  function setLegend() {
+    const c = palette();
+    document.getElementById('swatch-useful').style.background = c.useful;
+    document.getElementById('swatch-noise').style.background = c.noise;
+    document.getElementById('swatch-none').style.background = c.none;
+    document.getElementById('swatch-none').style.border = '0.5px solid ' + c.noneBorder;
+    priorA.style.background = c.priorA;
+    priorNA.style.background = c.priorNA;
+  }
+
+  function layout() {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const w = Math.max(1, Math.floor(rect.width));
+    const h = Math.max(1, Math.floor(rect.height));
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { w: w, h: h };
+  }
+
+  function compute(pA, pBA, pBNA) {
+    // Prefer math.js arithmetic when available
+    const mul = function (a, b) {
+      return typeof math !== 'undefined' ? math.multiply(a, b) : a * b;
+    };
+    const add = function (a, b) {
+      return typeof math !== 'undefined' ? math.add(a, b) : a + b;
+    };
+    const sub = function (a, b) {
+      return typeof math !== 'undefined' ? math.subtract(a, b) : a - b;
+    };
+    const div = function (a, b) {
+      return typeof math !== 'undefined' ? math.divide(a, b) : a / b;
+    };
+
+    const pNA = sub(1, pA);
+    const useful = mul(pBA, pA);       // P(A ∩ B)
+    const noise = mul(pBNA, pNA);      // P(¬A ∩ B)
+    const pB = add(useful, noise);     // P(B)
+    const none = sub(1, pB);           // P(¬B)
+
+    let posterior = null;
+    if (Number.isFinite(pB) && pB > 1e-12) {
+      posterior = div(useful, pB);
+    }
+
+    return {
+      pA: pA,
+      pNA: pNA,
+      pBA: pBA,
+      pBNA: pBNA,
+      useful: useful,
+      noise: noise,
+      pB: pB,
+      none: none,
+      posterior: posterior
+    };
+  }
+
+  function drawArea(state) {
+    const c = palette();
+    const size = layout();
+    const w = size.w;
+    const h = size.h;
+    ctx.clearRect(0, 0, w, h);
+
+    const pad = { top: 28, right: 8, bottom: 36, left: 8 };
+    const bw = w - pad.left - pad.right;
+    const bh = h - pad.top - pad.bottom;
+
+    // Population unit square as a wide rounded rectangle
+    // X = prior split (A left, ¬A right); Y = likelihood (evidence bottom fraction)
+    // Simpler, clearer visual: one horizontal stacked bar for full population
+    // and a thicker evidence bar below that only shows useful|noise scaled to P(B).
+
+    // --- Full population stacked bar (height = full plot) ---
+    // Three regions as proportions of the unit population, laid left-to-right:
+    // useful | noise | none  (areas sum to 1)
+    const x0 = pad.left;
+    const y0 = pad.top;
+    const usefulW = Math.max(0, state.useful) * bw;
+    const noiseW = Math.max(0, state.noise) * bw;
+    const noneW = Math.max(0, state.none) * bw;
+
+    // Background track
+    roundRect(ctx, x0, y0, bw, bh, 8);
+    ctx.fillStyle = c.none;
+    ctx.fill();
+
+    // Useful block
+    if (usefulW > 0.5) {
+      ctx.fillStyle = c.useful;
+      roundRectLeft(ctx, x0, y0, usefulW, bh, 8, noiseW < 0.5 && noneW < 0.5);
+      ctx.fill();
+    }
+
+    // Noise block
+    if (noiseW > 0.5) {
+      ctx.fillStyle = c.noise;
+      const roundRight = noneW < 0.5;
+      const roundLeft = usefulW < 0.5;
+      roundRectPartial(ctx, x0 + usefulW, y0, noiseW, bh, 8, roundLeft, roundRight);
+      ctx.fill();
+    }
+
+    // Bracket / label for total evidence P(B) = useful + noise
+    const evidenceW = usefulW + noiseW;
+    if (evidenceW > 1) {
+      const by = y0 + bh + 10;
+      ctx.strokeStyle = c.muted;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x0, by);
+      ctx.lineTo(x0, by + 8);
+      ctx.lineTo(x0 + evidenceW, by + 8);
+      ctx.lineTo(x0 + evidenceW, by);
+      ctx.stroke();
+
+      ctx.fillStyle = c.muted;
+      ctx.font = '12px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText('total evidence P(B)', x0 + evidenceW / 2, by + 10);
+    }
+
+    // Top labels for regions when wide enough
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.textBaseline = 'bottom';
+    ctx.textAlign = 'center';
+
+    if (usefulW > 36) {
+      ctx.fillStyle = c.useful;
+      ctx.fillText('useful', x0 + usefulW / 2, y0 - 6);
+    }
+    if (noiseW > 36) {
+      ctx.fillStyle = c.noise;
+      ctx.fillText('noise', x0 + usefulW + noiseW / 2, y0 - 6);
+    }
+    if (noneW > 48) {
+      ctx.fillStyle = c.muted;
+      ctx.fillText('no B', x0 + usefulW + noiseW + noneW / 2, y0 - 6);
+    }
+
+    // Posterior callout: useful / (useful+noise)
+    if (state.posterior != null && evidenceW > 20) {
+      const postPct = formatPct(state.posterior);
+      ctx.fillStyle = c.text;
+      ctx.font = '500 13px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      // Draw a thin divider between useful and noise inside the evidence strip
+      if (usefulW > 0.5 && noiseW > 0.5) {
+        ctx.strokeStyle = isDark() ? 'rgba(0,0,0,0.35)' : 'rgba(255,255,255,0.65)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x0 + usefulW, y0 + 4);
+        ctx.lineTo(x0 + usefulW, y0 + bh - 4);
+        ctx.stroke();
+      }
+      // Center label on useful block if space
+      if (usefulW > 50) {
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.fillText(postPct + ' of P(B)', x0 + usefulW / 2, y0 + bh / 2);
+      }
+    }
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function roundRectLeft(ctx, x, y, w, h, r, alsoRight) {
+    if (alsoRight) {
+      roundRect(ctx, x, y, w, h, r);
+      return;
+    }
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x + w, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function roundRectPartial(ctx, x, y, w, h, r, left, right) {
+    if (left && right) {
+      roundRect(ctx, x, y, w, h, r);
+      return;
+    }
+    if (!left && !right) {
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.closePath();
+      return;
+    }
+    if (left && !right) {
+      roundRectLeft(ctx, x, y, w, h, r, false);
+      return;
+    }
+    // right only
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.lineTo(x, y + h);
+    ctx.closePath();
+  }
+
+  function render() {
+    setLegend();
+
+    const pA = parseFloat(elPA.value);
+    const pBA = parseFloat(elPBA.value);
+    const pBNA = parseFloat(elPBNA.value);
+
+    outPA.textContent = formatProb(pA);
+    outPBA.textContent = formatProb(pBA);
+    outPBNA.textContent = formatProb(pBNA);
+
+    if (typeof math === 'undefined') {
+      caption.textContent = 'Loading math engine…';
+      return;
+    }
+
+    const s = compute(pA, pBA, pBNA);
+
+    // Metrics
+    if (s.posterior == null) {
+      mPost.textContent = 'undefined';
+      mPost.classList.add('muted');
+      mRatio.textContent = 'undefined';
+      mRatio.classList.add('muted');
+    } else {
+      mPost.textContent = formatProb(s.posterior);
+      mPost.classList.remove('muted');
+      mRatio.textContent = formatPct(s.posterior);
+      mRatio.classList.remove('muted');
+    }
+    mPb.textContent = formatProb(s.pB);
+    mPb.classList.remove('muted');
+
+    lblUseful.textContent = 'Useful: ' + formatProb(s.useful);
+    lblNoise.textContent = 'Noise: ' + formatProb(s.noise);
+    lblTotal.textContent = 'P(B): ' + formatProb(s.pB);
+
+    // Prior bar
+    priorA.style.flex = String(Math.max(s.pA, 0.0001));
+    priorNA.style.flex = String(Math.max(s.pNA, 0.0001));
+    priorReadout.textContent =
+      'P(A) = ' + formatProb(s.pA) + ' · P(¬A) = ' + formatProb(s.pNA);
+
+    drawArea(s);
+
+    formula.textContent =
+      'P(A|B) = [P(B|A)·P(A)] / P(B) = ' +
+      formatProb(s.useful) + ' / ' + formatProb(s.pB) +
+      (s.posterior == null ? '' : ' = ' + formatProb(s.posterior));
+
+    if (s.posterior == null) {
+      caption.innerHTML = '<span class="error">Undefined — total evidence P(B) is zero</span>';
+    } else {
+      const shift = s.posterior - s.pA;
+      let shiftWord = 'unchanged from the prior';
+      if (shift > 0.02) shiftWord = 'higher than the prior';
+      else if (shift < -0.02) shiftWord = 'lower than the prior';
+      caption.textContent =
+        'Posterior ' + formatProb(s.posterior) +
+        ' · prior was ' + formatProb(s.pA) +
+        ' · ' + shiftWord +
+        ' · useful is ' + formatPct(s.posterior) + ' of all evidence';
+    }
+  }
+
+  [elPA, elPBA, elPBNA].forEach(function (el) {
+    el.addEventListener('input', render);
+  });
+  window.addEventListener('resize', render);
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+
+  function boot() {
+    if (typeof math === 'undefined') {
+      caption.textContent = 'Loading math engine…';
+      setTimeout(boot, 50);
+      return;
+    }
+    render();
+  }
+  boot();
+})();
+  </script>

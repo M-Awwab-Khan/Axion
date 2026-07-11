@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>True or false science myths quiz</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.26.0/tabler-icons.min.css" />
+  <style>
+    :root {
+      --surface-0: transparent;
+      --surface-1: #f5f5f3;
+      --surface-2: #ffffff;
+      --text-primary: #1e1e1c;
+      --text-secondary: #6b6b66;
+      --text-muted: #9c9c96;
+      --border: #e3e3df;
+      --border-strong: #c4c4be;
+      --border-accent: #2a78d6;
+      --bg-accent: #e8f1fb;
+      --text-accent: #2a78d6;
+      --bg-danger: #fceaea;
+      --text-danger: #d03b3b;
+      --bg-success: #e6f7e6;
+      --text-success: #0ca30c;
+      --bg-warning: #fff6e0;
+      --text-warning: #c98500;
+      --text-on-accent: #ffffff;
+      --radius: 8px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface-0: transparent;
+        --surface-1: #2a2a28;
+        --surface-2: #323230;
+        --text-primary: #f0efec;
+        --text-secondary: #a8a8a2;
+        --text-muted: #7a7a74;
+        --border: #3f3f3c;
+        --border-strong: #555552;
+        --border-accent: #3987e5;
+        --bg-accent: #1a2a3d;
+        --text-accent: #3987e5;
+        --bg-danger: #3d2222;
+        --text-danger: #e66767;
+        --bg-success: #1a2e1a;
+        --text-success: #0ca30c;
+        --bg-warning: #3d3520;
+        --text-warning: #c98500;
+        --text-on-accent: #ffffff;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 1rem;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 1.7;
+      color: var(--text-primary);
+      background: var(--surface-0);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    .widget { max-width: 520px; margin: 0 auto; }
+
+    .progress {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 0.75rem;
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+
+    .progress strong {
+      color: var(--text-primary);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bar {
+      width: 100%;
+      height: 8px;
+      margin-bottom: 1rem;
+      overflow: hidden;
+      background: var(--surface-1);
+      border: 0.5px solid var(--border);
+      border-radius: 4px;
+    }
+
+    .bar > div {
+      height: 100%;
+      background: var(--text-accent);
+      border-radius: 3px;
+      transition: width 0.2s ease;
+    }
+
+    .card {
+      min-height: 360px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem 1.25rem;
+      text-align: center;
+      background: var(--surface-1);
+      border: 0.5px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .eyebrow {
+      margin: 0 0 0.75rem;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .question {
+      max-width: 430px;
+      margin: 0 0 1.5rem;
+      color: var(--text-primary);
+      font-size: 22px;
+      font-weight: 500;
+      line-height: 1.45;
+    }
+
+    .choices {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      width: 100%;
+      max-width: 360px;
+      margin-bottom: 1rem;
+    }
+
+    button {
+      padding: 10px 16px;
+      border: none;
+      border-radius: var(--radius);
+      background: var(--text-accent);
+      color: var(--text-on-accent);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 500;
+    }
+
+    button.secondary {
+      background: var(--surface-2);
+      border: 0.5px solid var(--border);
+      color: var(--text-primary);
+    }
+
+    button:disabled { cursor: not-allowed; opacity: 0.55; }
+    button:focus-visible { outline: 1.5px solid var(--border-accent); outline-offset: 2px; }
+
+    .choice.correct-choice {
+      background: var(--bg-success);
+      color: var(--text-success);
+      border: 0.5px solid var(--text-success);
+    }
+
+    .choice.wrong-choice {
+      background: var(--bg-danger);
+      color: var(--text-danger);
+      border: 0.5px solid var(--text-danger);
+    }
+
+    .feedback {
+      width: 100%;
+      max-width: 430px;
+      margin-bottom: 1rem;
+      padding: 10px 14px;
+      border-radius: var(--radius);
+      text-align: left;
+    }
+
+    .feedback.correct { background: var(--bg-success); color: var(--text-success); }
+    .feedback.incorrect { background: var(--bg-danger); color: var(--text-danger); }
+
+    .feedback-heading {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 4px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .feedback-explanation {
+      margin: 0;
+      color: var(--text-primary);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    .hint { margin: 0; color: var(--text-muted); font-size: 13px; }
+    .summary-title { margin: 0 0 0.5rem; font-size: 18px; font-weight: 500; }
+    .summary-score { margin: 0.5rem 0; font-size: 44px; font-weight: 500; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .summary-detail { margin: 0 0 1.25rem; color: var(--text-secondary); font-size: 14px; }
+
+    .summary-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 1.25rem;
+      padding: 6px 12px;
+      border-radius: var(--radius);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .summary-badge.great { background: var(--bg-success); color: var(--text-success); }
+    .summary-badge.ok { background: var(--bg-accent); color: var(--text-accent); }
+    .summary-badge.practice { background: var(--bg-warning); color: var(--text-warning); }
+
+    @media (max-width: 360px) {
+      body { padding: 0.75rem; }
+      .question { font-size: 19px; }
+      .choices { gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="widget">
+    <h2 class="sr-only">A ten-question true or false quiz that explains the science behind common myths after each answer.</h2>
+    <div class="progress" aria-live="polite">
+      <span>Question <strong id="round-label">1</strong> of <strong id="total-label">10</strong></span>
+      <span>Score <strong id="score-label">0</strong></span>
+    </div>
+    <div class="bar" aria-hidden="true"><div id="progress-bar" style="width:0%;"></div></div>
+    <div class="card" id="main"></div>
+  </div>
+
+  <script>
+  (function () {
+    const QUESTIONS = [
+      {
+        myth: 'Lightning never strikes the same place twice.',
+        answer: false,
+        explanation: 'Lightning can strike the same place many times. Tall buildings and towers are hit repeatedly because they provide a convenient path to the ground.'
+      },
+      {
+        myth: 'Humans use only 10% of their brains.',
+        answer: false,
+        explanation: 'Brain scans show activity across most of the brain over the course of a day. Different regions support different tasks, even when some are quieter at a particular moment.'
+      },
+      {
+        myth: 'A goldfish has a memory of only three seconds.',
+        answer: false,
+        explanation: 'Goldfish can learn routines and remember associations for weeks or longer. Their memory is not limited to a few seconds.'
+      },
+      {
+        myth: 'Bulls become angry when they see the color red.',
+        answer: false,
+        explanation: 'Bulls do not have a special reaction to red. The moving cloth and the activity around it attract their attention.'
+      },
+      {
+        myth: 'A piece of swallowed chewing gum stays in your body for seven years.',
+        answer: false,
+        explanation: 'Gum is not fully digested, but it usually moves through the digestive system and leaves the body in the normal way within a few days.'
+      },
+      {
+        myth: 'Antibiotics can treat infections caused by viruses.',
+        answer: false,
+        explanation: 'Antibiotics target bacteria, not viruses. Viral illnesses such as most colds need rest and appropriate supportive care instead.'
+      },
+      {
+        myth: 'Sound travels faster through most solids than through air.',
+        answer: true,
+        explanation: 'Particles in a solid are closely connected, so vibrations can pass between them quickly. Sound generally travels faster in solids than in gases.'
+      },
+      {
+        myth: 'Earth has summer because it is closer to the Sun.',
+        answer: false,
+        explanation: 'The seasons are caused mainly by Earth’s tilted axis. The tilt changes the angle and length of sunlight during the year.'
+      },
+      {
+        myth: 'The Sahara is the largest desert on Earth.',
+        answer: false,
+        explanation: 'Antarctica is the largest desert. A desert is defined by very low precipitation, not by heat, so a frozen polar region can be a desert.'
+      },
+      {
+        myth: 'The blood inside your veins is blue until it meets oxygen.',
+        answer: false,
+        explanation: 'Blood is always a shade of red because of hemoglobin. Veins can look blue through skin because of how light is absorbed and scattered.'
+      }
+    ];
+
+    const state = {
+      score: 0,
+      round: 1,
+      totalRounds: QUESTIONS.length,
+      status: 'playing', // 'playing' | 'complete'
+      selected: null,
+      answered: false
+    };
+
+    const main = document.getElementById('main');
+    const roundLabel = document.getElementById('round-label');
+    const totalLabel = document.getElementById('total-label');
+    const scoreLabel = document.getElementById('score-label');
+    const progressBar = document.getElementById('progress-bar');
+
+    function currentQuestion() {
+      return QUESTIONS[state.round - 1];
+    }
+
+    function resetGame() {
+      state.score = 0;
+      state.round = 1;
+      state.status = 'playing';
+      state.selected = null;
+      state.answered = false;
+      render();
+    }
+
+    function chooseAnswer(value) {
+      if (state.status !== 'playing' || state.answered) return;
+      state.selected = value;
+      state.answered = true;
+      if (value === currentQuestion().answer) state.score += 1;
+      render();
+    }
+
+    function nextQuestion() {
+      if (!state.answered) return;
+      if (state.round >= state.totalRounds) {
+        state.status = 'complete';
+      } else {
+        state.round += 1;
+        state.selected = null;
+        state.answered = false;
+      }
+      render();
+    }
+
+    function scoreMessage(score) {
+      if (score >= 9) return { text: 'Excellent myth busting', cls: 'great', icon: 'ti-trophy' };
+      if (score >= 7) return { text: 'Strong science sense', cls: 'ok', icon: 'ti-bulb' };
+      return { text: 'Keep investigating', cls: 'practice', icon: 'ti-search' };
+    }
+
+    function render() {
+      roundLabel.textContent = String(state.status === 'complete' ? state.totalRounds : state.round);
+      totalLabel.textContent = String(state.totalRounds);
+      scoreLabel.textContent = String(state.score);
+      const completed = state.status === 'complete' ? state.totalRounds : state.round - 1;
+      progressBar.style.width = String(Math.floor((completed * 100) / state.totalRounds)) + '%';
+
+      if (state.status === 'complete') {
+        const message = scoreMessage(state.score);
+        main.innerHTML =
+          '<p class="summary-title">Quiz complete</p>' +
+          '<p class="summary-score">' + String(state.score) + ' / ' + String(state.totalRounds) + '</p>' +
+          '<p class="summary-detail">You answered ' + String(state.score) + ' science myths correctly.</p>' +
+          '<div class="summary-badge ' + message.cls + '"><i class="ti ' + message.icon + '" aria-hidden="true"></i><span>' + message.text + '</span></div>' +
+          '<button type="button" id="btn-again">Play again</button>';
+        document.getElementById('btn-again').addEventListener('click', resetGame);
+        return;
+      }
+
+      const question = currentQuestion();
+      const selectedLabel = state.selected === true ? 'True' : 'False';
+      const correctLabel = question.answer ? 'True' : 'False';
+      let feedbackHtml = '';
+      if (state.answered) {
+        const correct = state.selected === question.answer;
+        feedbackHtml =
+          '<div class="feedback ' + (correct ? 'correct' : 'incorrect') + '" role="status" aria-live="polite">' +
+          '<p class="feedback-heading"><i class="ti ' + (correct ? 'ti-check' : 'ti-x') + '" aria-hidden="true"></i><span>' + (correct ? 'Correct' : 'Not quite') + ' · Answer: ' + correctLabel + '</span></p>' +
+          '<p class="feedback-explanation">' + question.explanation + '</p>' +
+          '</div>';
+      }
+
+      const trueClass = state.answered ? (question.answer ? ' correct-choice' : (state.selected === true ? ' wrong-choice' : '')) : '';
+      const falseClass = state.answered ? (!question.answer ? ' correct-choice' : (state.selected === false ? ' wrong-choice' : '')) : '';
+      main.innerHTML =
+        '<p class="eyebrow">Myth ' + String(state.round) + '</p>' +
+        '<p class="question">' + question.myth + '</p>' +
+        (state.answered ? feedbackHtml : '') +
+        '<div class="choices" role="group" aria-label="Choose true or false">' +
+        '<button type="button" class="choice' + trueClass + '" data-answer="true"' + (state.answered ? ' disabled' : '') + '>True</button>' +
+        '<button type="button" class="choice' + falseClass + '" data-answer="false"' + (state.answered ? ' disabled' : '') + '>False</button>' +
+        '</div>' +
+        (state.answered ? '<button type="button" id="btn-next">' + (state.round === state.totalRounds ? 'See score' : 'Next question') + '</button>' : '<p class="hint">Choose the answer you think is correct.</p>');
+
+      if (!state.answered) {
+        document.querySelectorAll('[data-answer]').forEach(function (button) {
+          button.addEventListener('click', function () {
+            chooseAnswer(button.dataset.answer === 'true');
+          });
+        });
+      } else {
+        document.getElementById('btn-next').addEventListener('click', nextQuestion);
+      }
+    }
+
+    resetGame();
+  })();
+  </script>
+</body>
+</html>

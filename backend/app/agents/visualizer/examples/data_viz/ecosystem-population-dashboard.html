@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ecosystem population dashboard</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.0/math.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    :root {
+      --surface-0: transparent;
+      --surface-1: #f5f5f3;
+      --surface-2: #ffffff;
+      --text-primary: #1e1e1c;
+      --text-secondary: #6b6b66;
+      --text-muted: #9c9c96;
+      --border: #e3e3df;
+      --border-strong: #c4c4be;
+      --border-accent: #2a78d6;
+      --bg-accent: #e8f1fb;
+      --text-accent: #2a78d6;
+      --bg-danger: #fceaea;
+      --text-danger: #d03b3b;
+      --bg-success: #e6f7e6;
+      --text-success: #0ca30c;
+      --bg-warning: #fff6e0;
+      --text-warning: #c98500;
+      --radius: 8px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface-0: transparent;
+        --surface-1: #2a2a28;
+        --surface-2: #323230;
+        --text-primary: #f0efec;
+        --text-secondary: #a8a8a2;
+        --text-muted: #7a7a74;
+        --border: #3f3f3c;
+        --border-strong: #555552;
+        --border-accent: #3987e5;
+        --bg-accent: #1a2a3d;
+        --text-accent: #3987e5;
+        --bg-danger: #3d2222;
+        --text-danger: #e66767;
+        --bg-success: #1a2e1a;
+        --text-success: #0ca30c;
+        --bg-warning: #3d3520;
+        --text-warning: #c98500;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 1rem;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 1.7;
+      color: var(--text-primary);
+      background: var(--surface-0);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    .dashboard {
+      max-width: 840px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .metric {
+      background: var(--surface-1);
+      border-radius: var(--radius);
+      padding: 1rem;
+    }
+
+    .metric p { margin: 0; }
+
+    .metric .label {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .metric .value {
+      font-size: 24px;
+      font-weight: 500;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric .sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .charts-row {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 16px;
+    }
+
+    .panel {
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      padding: 1rem 1.25rem;
+      min-width: 0;
+    }
+
+    .panel-title {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-primary);
+      margin: 0 0 2px;
+    }
+
+    .panel-sub {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin: 0 0 0.75rem;
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .swatch.round {
+      border-radius: 50%;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 260px;
+    }
+
+    .footnote {
+      grid-column: 1 / -1;
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 640px) {
+      .dashboard {
+        grid-template-columns: 1fr;
+      }
+      .charts-row {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="dashboard">
+    <h2 class="sr-only">Ecosystem population dashboard with predator and prey metrics, a Lotka-Volterra time series line chart, and a predator versus prey phase scatter plot.</h2>
+
+    <div class="metric">
+      <p class="label">Prey population</p>
+      <p class="value" id="m-prey">—</p>
+      <p class="sub" id="m-prey-sub">At final time step</p>
+    </div>
+    <div class="metric">
+      <p class="label">Predator population</p>
+      <p class="value" id="m-pred">—</p>
+      <p class="sub" id="m-pred-sub">At final time step</p>
+    </div>
+    <div class="metric">
+      <p class="label">Ratio pred / prey</p>
+      <p class="value" id="m-ratio">—</p>
+      <p class="sub">Final step</p>
+    </div>
+
+    <div class="charts-row">
+      <div class="panel">
+        <p class="panel-title">Populations over time</p>
+        <p class="panel-sub">Lotka–Volterra · 50 steps</p>
+        <div class="legend" aria-hidden="true">
+          <div class="legend-item"><span class="swatch" id="swatch-prey"></span><span>Prey</span></div>
+          <div class="legend-item"><span class="swatch" id="swatch-pred"></span><span>Predator</span></div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="time-chart" role="img" aria-label="Line chart of prey and predator populations over 50 time steps.">Population time series</canvas>
+        </div>
+      </div>
+
+      <div class="panel">
+        <p class="panel-title">Phase plot</p>
+        <p class="panel-sub">Predator vs. prey</p>
+        <div class="legend" aria-hidden="true">
+          <div class="legend-item"><span class="swatch round" id="swatch-phase"></span><span>State (x, y)</span></div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="phase-chart" role="img" aria-label="Scatter plot of predator population against prey population forming a Lotka-Volterra orbit.">Phase plot</canvas>
+        </div>
+      </div>
+    </div>
+
+    <p class="footnote">Synthetic Lotka–Volterra series · dx/dt = αx − βxy · dy/dt = δxy − γy · RK4 integration</p>
+  </div>
+
+  <script>
+(function () {
+  // Shared color mapping (canvas palette §9.3)
+  const COLORS = {
+    light: {
+      prey: '#1baf7a',    // slot 2
+      predator: '#e34948', // slot 6
+      phase: '#4a3aa7',   // slot 5
+      grid: 'rgba(128,128,128,0.15)',
+      text: '#6b6b66',
+      tooltipBg: '#ffffff',
+      tooltipText: '#1e1e1c'
+    },
+    dark: {
+      prey: '#199e70',
+      predator: '#e66767',
+      phase: '#9085e9',
+      grid: 'rgba(128,128,128,0.22)',
+      text: '#a8a8a2',
+      tooltipBg: '#1e1e1c',
+      tooltipText: '#f0efec'
+    }
+  };
+
+  // Classic Lotka–Volterra parameters (dimensionless)
+  const ALPHA = 1.1;  // prey growth
+  const BETA = 0.4;   // predation rate
+  const DELTA = 0.1;  // predator growth from prey
+  const GAMMA = 0.4;  // predator death
+  const STEPS = 50;
+  const DT = 0.12;
+  const X0 = 10;
+  const Y0 = 5;
+
+  function isDark() {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+
+  function palette() {
+    return isDark() ? COLORS.dark : COLORS.light;
+  }
+
+  function formatPop(v) {
+    if (v == null || !Number.isFinite(v)) return '—';
+    return v.toFixed(2);
+  }
+
+  function mul() {
+    var args = arguments;
+    if (typeof math !== 'undefined') {
+      var r = args[0];
+      for (var i = 1; i < args.length; i++) r = math.multiply(r, args[i]);
+      return r;
+    }
+    var p = 1;
+    for (var j = 0; j < args.length; j++) p *= args[j];
+    return p;
+  }
+
+  function add() {
+    var args = arguments;
+    if (typeof math !== 'undefined') {
+      var r = args[0];
+      for (var i = 1; i < args.length; i++) r = math.add(r, args[i]);
+      return r;
+    }
+    var s = 0;
+    for (var j = 0; j < args.length; j++) s += args[j];
+    return s;
+  }
+
+  function sub(a, b) {
+    if (typeof math !== 'undefined') return math.subtract(a, b);
+    return a - b;
+  }
+
+  // f(x,y) = αx − βxy
+  // g(x,y) = δxy − γy
+  function derivatives(x, y) {
+    var dx = sub(mul(ALPHA, x), mul(BETA, x, y));
+    var dy = sub(mul(DELTA, x, y), mul(GAMMA, y));
+    return { dx: dx, dy: dy };
+  }
+
+  function rk4Step(x, y, dt) {
+    var k1 = derivatives(x, y);
+    var k2 = derivatives(
+      add(x, mul(0.5, dt, k1.dx)),
+      add(y, mul(0.5, dt, k1.dy))
+    );
+    var k3 = derivatives(
+      add(x, mul(0.5, dt, k2.dx)),
+      add(y, mul(0.5, dt, k2.dy))
+    );
+    var k4 = derivatives(
+      add(x, mul(dt, k3.dx)),
+      add(y, mul(dt, k3.dy))
+    );
+    var nx = add(
+      x,
+      mul(dt / 6, add(k1.dx, mul(2, k2.dx), mul(2, k3.dx), k4.dx))
+    );
+    var ny = add(
+      y,
+      mul(dt / 6, add(k1.dy, mul(2, k2.dy), mul(2, k3.dy), k4.dy))
+    );
+    // Keep populations non-negative for display safety
+    if (!(nx > 0) || !Number.isFinite(nx)) nx = 0;
+    if (!(ny > 0) || !Number.isFinite(ny)) ny = 0;
+    return { x: nx, y: ny };
+  }
+
+  function simulate() {
+    var labels = [];
+    var prey = [];
+    var pred = [];
+    var phase = [];
+    var x = X0;
+    var y = Y0;
+    for (var i = 0; i <= STEPS; i++) {
+      labels.push(String(i));
+      prey.push(x);
+      pred.push(y);
+      phase.push({ x: x, y: y });
+      if (i < STEPS) {
+        var next = rk4Step(x, y, DT);
+        x = next.x;
+        y = next.y;
+      }
+    }
+    return { labels: labels, prey: prey, pred: pred, phase: phase };
+  }
+
+  function tooltipDefaults(c) {
+    return {
+      backgroundColor: c.tooltipBg,
+      titleColor: c.tooltipText,
+      bodyColor: c.tooltipText,
+      borderColor: isDark() ? '#3f3f3c' : '#e3e3df',
+      borderWidth: 0.5,
+      padding: 8,
+      cornerRadius: 6
+    };
+  }
+
+  var series = null;
+  var timeChart = null;
+  var phaseChart = null;
+
+  function renderMetrics() {
+    var last = series.prey.length - 1;
+    var px = series.prey[last];
+    var py = series.pred[last];
+    var ratio = px > 1e-9 ? py / px : null;
+    document.getElementById('m-prey').textContent = formatPop(px);
+    document.getElementById('m-pred').textContent = formatPop(py);
+    document.getElementById('m-ratio').textContent =
+      ratio == null ? 'undefined' : formatPop(ratio);
+    document.getElementById('m-prey-sub').textContent =
+      'Step ' + last + ' · start ' + formatPop(X0);
+    document.getElementById('m-pred-sub').textContent =
+      'Step ' + last + ' · start ' + formatPop(Y0);
+  }
+
+  function renderTimeChart() {
+    var c = palette();
+    document.getElementById('swatch-prey').style.background = c.prey;
+    document.getElementById('swatch-pred').style.background = c.predator;
+    var canvas = document.getElementById('time-chart');
+
+    if (timeChart) {
+      timeChart.data.datasets[0].borderColor = c.prey;
+      timeChart.data.datasets[0].backgroundColor = c.prey;
+      timeChart.data.datasets[1].borderColor = c.predator;
+      timeChart.data.datasets[1].backgroundColor = c.predator;
+      timeChart.options.scales.x.ticks.color = c.text;
+      timeChart.options.scales.y.ticks.color = c.text;
+      timeChart.options.scales.y.grid.color = c.grid;
+      timeChart.update('none');
+      return;
+    }
+
+    timeChart = new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels: series.labels,
+        datasets: [
+          {
+            label: 'Prey',
+            data: series.prey,
+            borderColor: c.prey,
+            backgroundColor: c.prey,
+            borderWidth: 2,
+            tension: 0.3,
+            pointRadius: 0,
+            pointHoverRadius: 3
+          },
+          {
+            label: 'Predator',
+            data: series.pred,
+            borderColor: c.predator,
+            backgroundColor: c.predator,
+            borderWidth: 2,
+            tension: 0.3,
+            pointRadius: 0,
+            pointHoverRadius: 3
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: Object.assign({}, tooltipDefaults(c), {
+            callbacks: {
+              title: function (items) {
+                return 'Step ' + items[0].label;
+              },
+              label: function (item) {
+                return ' ' + item.dataset.label + ': ' + formatPop(item.parsed.y);
+              }
+            }
+          })
+        },
+        scales: {
+          x: {
+            ticks: {
+              color: c.text,
+              font: { size: 11 },
+              maxTicksLimit: 11,
+              callback: function (val) {
+                var label = this.getLabelForValue(val);
+                var n = parseInt(label, 10);
+                return n % 10 === 0 || n === STEPS ? label : '';
+              }
+            },
+            grid: { display: false },
+            border: { color: c.grid },
+            title: {
+              display: true,
+              text: 'Time step',
+              color: c.text,
+              font: { size: 11, weight: '400' }
+            }
+          },
+          y: {
+            beginAtZero: true,
+            ticks: {
+              color: c.text,
+              font: { size: 11 },
+              maxTicksLimit: 6,
+              callback: function (v) { return Number(v).toFixed(0); }
+            },
+            grid: { color: c.grid, drawTicks: false },
+            border: { color: c.grid },
+            title: {
+              display: true,
+              text: 'Population',
+              color: c.text,
+              font: { size: 11, weight: '400' }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function renderPhaseChart() {
+    var c = palette();
+    document.getElementById('swatch-phase').style.background = c.phase;
+    var canvas = document.getElementById('phase-chart');
+
+    // Connect phase points as a line + show points for orbit feel
+    if (phaseChart) {
+      phaseChart.data.datasets[0].borderColor = c.phase;
+      phaseChart.data.datasets[0].backgroundColor = c.phase;
+      phaseChart.data.datasets[0].pointBackgroundColor = c.phase;
+      phaseChart.options.scales.x.ticks.color = c.text;
+      phaseChart.options.scales.y.ticks.color = c.text;
+      phaseChart.options.scales.x.grid.color = c.grid;
+      phaseChart.options.scales.y.grid.color = c.grid;
+      phaseChart.update('none');
+      return;
+    }
+
+    phaseChart = new Chart(canvas, {
+      type: 'scatter',
+      data: {
+        datasets: [{
+          label: 'State',
+          data: series.phase,
+          showLine: true,
+          borderColor: c.phase,
+          backgroundColor: c.phase,
+          borderWidth: 2,
+          pointRadius: 3,
+          pointHoverRadius: 5,
+          pointBackgroundColor: c.phase,
+          tension: 0
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: Object.assign({}, tooltipDefaults(c), {
+            displayColors: false,
+            callbacks: {
+              label: function (item) {
+                return (
+                  ' Prey ' + formatPop(item.parsed.x) +
+                  ' · Pred ' + formatPop(item.parsed.y)
+                );
+              }
+            }
+          })
+        },
+        scales: {
+          x: {
+            type: 'linear',
+            ticks: {
+              color: c.text,
+              font: { size: 11 },
+              maxTicksLimit: 6,
+              callback: function (v) { return Number(v).toFixed(0); }
+            },
+            grid: { color: c.grid, drawTicks: false },
+            border: { color: c.grid },
+            title: {
+              display: true,
+              text: 'Prey',
+              color: c.text,
+              font: { size: 11, weight: '400' }
+            }
+          },
+          y: {
+            type: 'linear',
+            ticks: {
+              color: c.text,
+              font: { size: 11 },
+              maxTicksLimit: 6,
+              callback: function (v) { return Number(v).toFixed(0); }
+            },
+            grid: { color: c.grid, drawTicks: false },
+            border: { color: c.grid },
+            title: {
+              display: true,
+              text: 'Predator',
+              color: c.text,
+              font: { size: 11, weight: '400' }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function render() {
+    if (typeof math === 'undefined' || typeof Chart === 'undefined') return;
+    if (!series) series = simulate();
+    renderMetrics();
+    renderTimeChart();
+    renderPhaseChart();
+  }
+
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+    if (timeChart) { timeChart.destroy(); timeChart = null; }
+    if (phaseChart) { phaseChart.destroy(); phaseChart = null; }
+    render();
+  });
+
+  function boot() {
+    if (typeof math === 'undefined' || typeof Chart === 'undefined') {
+      setTimeout(boot, 50);
+      return;
+    }
+    series = simulate();
+    render();
+  }
+  boot();
+})();
+  </script>
+</body>
+</html>

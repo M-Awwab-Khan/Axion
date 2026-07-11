@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Neural network architecture</title>
+  <style>
+    :root {
+      --surface-0: transparent;
+      --surface-1: #f5f5f3;
+      --surface-2: #ffffff;
+      --text-primary: #1e1e1c;
+      --text-secondary: #6b6b66;
+      --text-muted: #9c9c96;
+      --border: #e3e3df;
+      --border-strong: #c4c4be;
+      --border-accent: #2a78d6;
+      --bg-accent: #e8f1fb;
+      --text-accent: #2a78d6;
+      --bg-danger: #fceaea;
+      --text-danger: #d03b3b;
+      --bg-success: #e6f7e6;
+      --text-success: #0ca30c;
+      --bg-warning: #fff6e0;
+      --text-warning: #c98500;
+      --radius: 8px;
+      /* Layer-type fills (canvas palette §9.3) */
+      --node-input: #2a78d6;
+      --node-hidden: #1baf7a;
+      --node-output: #eda100;
+      --node-stroke: rgba(0, 0, 0, 0.12);
+      --edge: #c4c4be;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface-0: transparent;
+        --surface-1: #2a2a28;
+        --surface-2: #323230;
+        --text-primary: #f0efec;
+        --text-secondary: #a8a8a2;
+        --text-muted: #7a7a74;
+        --border: #3f3f3c;
+        --border-strong: #555552;
+        --border-accent: #3987e5;
+        --bg-accent: #1a2a3d;
+        --text-accent: #3987e5;
+        --bg-danger: #3d2222;
+        --text-danger: #e66767;
+        --bg-success: #1a2e1a;
+        --text-success: #0ca30c;
+        --bg-warning: #3d3520;
+        --text-warning: #c98500;
+        --node-input: #3987e5;
+        --node-hidden: #199e70;
+        --node-output: #c98500;
+        --node-stroke: rgba(255, 255, 255, 0.14);
+        --edge: #555552;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 1rem;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 1.7;
+      color: var(--text-primary);
+      background: var(--surface-0);
+    }
+
+    .widget {
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .swatch.input { background: var(--node-input); }
+    .swatch.hidden { background: var(--node-hidden); }
+    .swatch.output { background: var(--node-output); }
+
+    .svg-wrap {
+      width: 100%;
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      overflow: hidden;
+    }
+
+    .svg-wrap svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .caption {
+      margin: 0.75rem 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="widget">
+    <div class="legend" aria-hidden="true">
+      <div class="legend-item"><span class="swatch input"></span><span>Input layer</span></div>
+      <div class="legend-item"><span class="swatch hidden"></span><span>Hidden layer</span></div>
+      <div class="legend-item"><span class="swatch output"></span><span>Output layer</span></div>
+    </div>
+
+    <div class="svg-wrap" id="svg-host"></div>
+
+    <p class="caption">Feedforward network · fully connected between adjacent layers · 4 → 6 → 4 → 2</p>
+  </div>
+
+  <script>
+(function () {
+  // Layered DAG layout for a feedforward net
+  const LAYERS = [
+    { id: 'input', label: 'Input', count: 4, type: 'input' },
+    { id: 'h1', label: 'Hidden 1', count: 6, type: 'hidden' },
+    { id: 'h2', label: 'Hidden 2', count: 4, type: 'hidden' },
+    { id: 'output', label: 'Output', count: 2, type: 'output' }
+  ];
+
+  const VB_W = 800;
+  const VB_H = 480;
+  const PAD_X = 70;
+  const NODE_R = 14;
+  // Same vertical gap between nodes in every layer (center-to-center)
+  const NODE_GAP = 60;
+  // Shared horizontal midline all layers are centered on
+  const MID_Y = 220;
+
+  function typeFill(type) {
+    if (type === 'input') return 'var(--node-input)';
+    if (type === 'output') return 'var(--node-output)';
+    return 'var(--node-hidden)';
+  }
+
+  function layout() {
+    const nLayers = LAYERS.length;
+    const usableW = VB_W - 2 * PAD_X;
+
+    const cols = LAYERS.map(function (layer, li) {
+      const x = PAD_X + (nLayers === 1 ? usableW / 2 : (usableW * li) / (nLayers - 1));
+      const nodes = [];
+      const count = layer.count;
+      // Fixed gap; stack height = (count - 1) * NODE_GAP; center on MID_Y
+      const stackH = count <= 1 ? 0 : (count - 1) * NODE_GAP;
+      const startY = MID_Y - stackH / 2;
+      for (let i = 0; i < count; i++) {
+        const y = startY + i * NODE_GAP;
+        nodes.push({
+          id: layer.id + '-' + i,
+          x: x,
+          y: y,
+          type: layer.type,
+          layerIndex: li,
+          nodeIndex: i
+        });
+      }
+      return {
+        layer: layer,
+        x: x,
+        nodes: nodes,
+        labelY: VB_H - 22
+      };
+    });
+
+    const edges = [];
+    for (let li = 0; li < cols.length - 1; li++) {
+      const left = cols[li].nodes;
+      const right = cols[li + 1].nodes;
+      for (let i = 0; i < left.length; i++) {
+        for (let j = 0; j < right.length; j++) {
+          edges.push({
+            from: left[i],
+            to: right[j]
+          });
+        }
+      }
+    }
+
+    return { cols: cols, edges: edges };
+  }
+
+  function render() {
+    const data = layout();
+    const host = document.getElementById('svg-host');
+
+    let edgesSvg = '';
+    data.edges.forEach(function (e) {
+      // Shorten line so it meets node circumference, not center
+      const dx = e.to.x - e.from.x;
+      const dy = e.to.y - e.from.y;
+      const len = Math.sqrt(dx * dx + dy * dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const x1 = e.from.x + ux * NODE_R;
+      const y1 = e.from.y + uy * NODE_R;
+      const x2 = e.to.x - ux * NODE_R;
+      const y2 = e.to.y - uy * NODE_R;
+      edgesSvg +=
+        '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) +
+        '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) +
+        '" stroke="var(--edge)" stroke-width="1.25" opacity="0.85" />';
+    });
+
+    let nodesSvg = '';
+    data.cols.forEach(function (col) {
+      col.nodes.forEach(function (n) {
+        nodesSvg +=
+          '<g>' +
+          '<circle cx="' + n.x.toFixed(1) + '" cy="' + n.y.toFixed(1) +
+          '" r="' + NODE_R + '" fill="' + typeFill(n.type) +
+          '" stroke="var(--node-stroke)" stroke-width="1" />' +
+          '</g>';
+      });
+      // Layer label under column
+      nodesSvg +=
+        '<text x="' + col.x.toFixed(1) + '" y="' + col.labelY +
+        '" text-anchor="middle" dominant-baseline="middle" ' +
+        'fill="var(--text-secondary)" font-size="13" font-family="system-ui, sans-serif">' +
+        col.layer.label + ' · ' + col.layer.count +
+        '</text>';
+    });
+
+    // Direction hint arrow along top
+    const ax1 = PAD_X;
+    const ax2 = VB_W - PAD_X;
+    const ay = 22;
+
+    host.innerHTML =
+      '<svg role="img" viewBox="0 0 ' + VB_W + ' ' + VB_H + '" xmlns="http://www.w3.org/2000/svg">' +
+      '<title>Feedforward neural network architecture diagram</title>' +
+      '<desc>Four layers left to right: input with 4 nodes, hidden with 6 nodes, hidden with 4 nodes, and output with 2 nodes, fully connected between adjacent layers.</desc>' +
+      '<defs>' +
+      '<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" ' +
+      'markerWidth="7" markerHeight="7" orient="auto-start-reverse">' +
+      '<path d="M 0 0 L 10 5 L 0 10 z" fill="var(--text-muted)" />' +
+      '</marker>' +
+      '</defs>' +
+      // Flow label
+      '<line x1="' + ax1 + '" y1="' + ay + '" x2="' + ax2 + '" y2="' + ay +
+      '" stroke="var(--text-muted)" stroke-width="1.25" marker-end="url(#arrow)" />' +
+      '<text x="' + (VB_W / 2) + '" y="12" text-anchor="middle" ' +
+      'fill="var(--text-muted)" font-size="12" font-family="system-ui, sans-serif">' +
+      'forward pass' +
+      '</text>' +
+      '<g id="edges">' + edgesSvg + '</g>' +
+      '<g id="nodes">' + nodesSvg + '</g>' +
+      '</svg>';
+  }
+
+  render();
+})();
+  </script>
+</body>
+</html>

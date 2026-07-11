@@ -1,0 +1,355 @@
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.26.0/tabler-icons.min.css" />
+
+<style>
+* { box-sizing: border-box; }
+
+    
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    .widget { max-width: 560px; margin: 0 auto; }
+
+    .progress {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 0.75rem;
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+
+    .progress strong {
+      color: var(--text-primary);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bar {
+      width: 100%;
+      height: 8px;
+      margin-bottom: 1rem;
+      overflow: hidden;
+      background: var(--surface-1);
+      border: 0.5px solid var(--border);
+      border-radius: 4px;
+    }
+
+    .bar > div {
+      height: 100%;
+      background: var(--text-accent);
+      border-radius: 3px;
+      transition: width 0.2s ease;
+    }
+
+    .card {
+      padding: 1.25rem;
+      background: var(--surface-1);
+      border: 0.5px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .instruction {
+      margin: 0 0 1rem;
+      color: var(--text-secondary);
+      font-size: 14px;
+      text-align: center;
+    }
+
+    .timeline {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 1rem;
+    }
+
+    .event {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--surface-2);
+      border: 0.5px solid var(--border-strong);
+      border-radius: var(--radius);
+      cursor: grab;
+      user-select: none;
+    }
+
+    .event:active { cursor: grabbing; }
+    .event:focus-within { outline: 1.5px solid var(--border-accent); outline-offset: 1px; }
+    .event.correct { background: var(--bg-success); border-color: var(--text-success); }
+    .event.incorrect { background: var(--bg-danger); border-color: var(--text-danger); }
+
+    .position {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--bg-accent);
+      color: var(--text-accent);
+      font-size: 13px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .event-copy { min-width: 0; }
+    .event-title { margin: 0; color: var(--text-primary); font-size: 15px; font-weight: 500; line-height: 1.4; }
+    .event-year { margin: 2px 0 0; color: var(--text-secondary); font-size: 13px; }
+
+    .event-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--text-secondary);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .event.correct .event-status { color: var(--text-success); }
+    .event.incorrect .event-status { color: var(--text-danger); }
+
+    .move-controls { display: inline-flex; gap: 4px; margin-top: 6px; }
+
+    .move-button {
+      min-width: 28px;
+      padding: 3px 6px;
+      background: var(--surface-2);
+      border: 0.5px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 13px;
+      line-height: 1.2;
+    }
+
+    .move-button:disabled { opacity: 0.35; }
+
+    .move-arrow { font-size: 16px; line-height: 1; }
+
+    button {
+      padding: 8px 16px;
+      border: none;
+      border-radius: var(--radius);
+      background: var(--text-accent);
+      color: var(--text-on-accent);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    button.secondary {
+      background: var(--surface-2);
+      border: 0.5px solid var(--border);
+      color: var(--text-primary);
+    }
+
+    button:disabled { cursor: not-allowed; opacity: 0.45; }
+    button:focus-visible { outline: 1.5px solid var(--border-accent); outline-offset: 2px; }
+
+    .actions { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+
+    .feedback {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 1rem;
+      padding: 10px 14px;
+      border-radius: var(--radius);
+      font-size: 14px;
+    }
+
+    .feedback.correct { background: var(--bg-success); color: var(--text-success); }
+    .feedback.incorrect { background: var(--bg-warning); color: var(--text-warning); }
+    .feedback p { margin: 0; color: var(--text-primary); }
+    .feedback strong { font-weight: 500; }
+
+    .summary { min-height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+    .summary-title { margin: 0 0 0.5rem; font-size: 18px; font-weight: 500; }
+    .summary-score { margin: 0.5rem 0; font-size: 44px; font-weight: 500; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .summary-detail { margin: 0 0 1.25rem; color: var(--text-secondary); font-size: 14px; }
+
+    @media (max-width: 420px) {
+      
+      .event { grid-template-columns: 28px minmax(0, 1fr); }
+      .event-status { grid-column: 2; }
+    }
+</style>
+
+<div class="widget">
+    <h2 class="sr-only">A drag-and-drop game where six historical events are placed in chronological order and checked for misplaced events.</h2>
+    <div class="progress" aria-live="polite">
+      <span>Events <strong id="round-label">6</strong></span>
+      <span>In place <strong id="score-label">0</strong> of <strong id="total-label">6</strong></span>
+    </div>
+    <div class="bar" aria-hidden="true"><div id="progress-bar" style="width:0%;"></div></div>
+    <div class="card" id="main"></div>
+  </div>
+
+  <script>
+  (function () {
+    const EVENTS = [
+      { id: 'apollo', title: 'Apollo 11 landed on the Moon', year: '1969' },
+      { id: 'magna', title: 'Magna Carta was sealed', year: '1215' },
+      { id: 'olympics', title: 'The first modern Olympic Games were held', year: '1896' },
+      { id: 'rome', title: 'The Western Roman Empire fell', year: '476' },
+      { id: 'press', title: 'Gutenberg’s printing press was developed', year: 'c. 1440' },
+      { id: 'declaration', title: 'The United States Declaration of Independence was signed', year: '1776' }
+    ];
+
+    const CORRECT_ORDER = ['rome', 'magna', 'press', 'declaration', 'olympics', 'apollo'];
+
+    const state = {
+      score: 0,
+      round: 1,
+      totalRounds: EVENTS.length,
+      status: 'playing', // 'playing' | 'complete'
+      order: ['apollo', 'press', 'rome', 'olympics', 'magna', 'declaration'],
+      checked: false,
+      dragIndex: null
+    };
+
+    const main = document.getElementById('main');
+    const roundLabel = document.getElementById('round-label');
+    const scoreLabel = document.getElementById('score-label');
+    const totalLabel = document.getElementById('total-label');
+    const progressBar = document.getElementById('progress-bar');
+
+    function eventById(id) {
+      return EVENTS.find(function (event) { return event.id === id; });
+    }
+
+    function isCorrectPosition(index) {
+      return state.order[index] === CORRECT_ORDER[index];
+    }
+
+    function moveEvent(fromIndex, toIndex) {
+      if (state.status !== 'playing' || toIndex < 0 || toIndex >= state.order.length) return;
+      const nextOrder = state.order.slice();
+      const moved = nextOrder.splice(fromIndex, 1)[0];
+      nextOrder.splice(toIndex, 0, moved);
+      state.order = nextOrder;
+      state.checked = false;
+      state.score = 0;
+      render();
+    }
+
+    function checkAnswer() {
+      if (state.status !== 'playing') return;
+      let correctCount = 0;
+      state.order.forEach(function (id, index) {
+        if (id === CORRECT_ORDER[index]) correctCount += 1;
+      });
+      state.score = correctCount;
+      state.checked = true;
+      if (correctCount === state.totalRounds) state.status = 'complete';
+      render();
+    }
+
+    function resetGame() {
+      state.score = 0;
+      state.round = 1;
+      state.status = 'playing';
+      state.order = ['apollo', 'press', 'rome', 'olympics', 'magna', 'declaration'];
+      state.checked = false;
+      state.dragIndex = null;
+      render();
+    }
+
+    function render() {
+      roundLabel.textContent = String(state.totalRounds);
+      scoreLabel.textContent = String(state.score);
+      totalLabel.textContent = String(state.totalRounds);
+      progressBar.style.width = String(Math.floor((state.score * 100) / state.totalRounds)) + '%';
+
+      if (state.status === 'complete') {
+        main.innerHTML =
+          '<div class="summary">' +
+          '<p class="summary-title">Timeline complete</p>' +
+          '<p class="summary-score">' + String(state.score) + ' / ' + String(state.totalRounds) + '</p>' +
+          '<p class="summary-detail">Every event is in chronological order, from 476 to 1969.</p>' +
+          '<button type="button" id="btn-again">Play again</button>' +
+          '</div>';
+        document.getElementById('btn-again').addEventListener('click', resetGame);
+        return;
+      }
+
+      let feedbackHtml = '';
+      if (state.checked) {
+        const allCorrect = state.score === state.totalRounds;
+        feedbackHtml =
+          '<div class="feedback ' + (allCorrect ? 'correct' : 'incorrect') + '" role="status" aria-live="polite">' +
+          '<i class="ti ' + (allCorrect ? 'ti-check' : 'ti-info-circle') + '" aria-hidden="true"></i>' +
+          '<p><strong>' + (allCorrect ? 'Correct order.' : String(state.score) + ' of ' + String(state.totalRounds) + ' events are in the right place.') + '</strong> ' +
+          (allCorrect ? 'You placed the timeline from earliest to latest.' : 'Move the events marked “Out of place” and check again.') + '</p>' +
+          '</div>';
+      }
+
+      const eventsHtml = state.order.map(function (id, index) {
+        const event = eventById(id);
+        const correct = state.checked && isCorrectPosition(index);
+        const incorrect = state.checked && !correct;
+        const yearHtml = state.checked ? '<p class="event-year">' + event.year + '</p>' : '';
+        const yearLabel = state.checked ? ', ' + event.year : '';
+        const statusHtml = state.checked
+          ? '<span class="event-status"><i class="ti ' + (correct ? 'ti-check' : 'ti-x') + '" aria-hidden="true"></i>' + (correct ? 'In place' : 'Out of place') + '</span>'
+          : '<span class="event-status"><i class="ti ti-grip-vertical" aria-hidden="true"></i>Drag</span>';
+        return '<div class="event ' + (correct ? 'correct ' : '') + (incorrect ? 'incorrect' : '') + '" draggable="true" data-index="' + String(index) + '" tabindex="0" aria-label="Position ' + String(index + 1) + ': ' + event.title + yearLabel + '">' +
+          '<span class="position">' + String(index + 1) + '</span>' +
+          '<div class="event-copy"><p class="event-title">' + event.title + '</p>' + yearHtml +
+          '<span class="move-controls"><button type="button" class="move-button" data-move="up" data-index="' + String(index) + '" aria-label="Move ' + event.title + ' earlier"' + (index === 0 ? ' disabled' : '') + '><i class="ti ti-chevron-up" aria-hidden="true"></i><span class="move-arrow" aria-hidden="true">↑</span></button>' +
+          '<button type="button" class="move-button" data-move="down" data-index="' + String(index) + '" aria-label="Move ' + event.title + ' later"' + (index === state.order.length - 1 ? ' disabled' : '') + '><i class="ti ti-chevron-down" aria-hidden="true"></i><span class="move-arrow" aria-hidden="true">↓</span></button></span></div>' +
+          statusHtml +
+          '</div>';
+      }).join('');
+
+      main.innerHTML =
+        '<p class="instruction">Drag the events from earliest to latest, then check your answer.</p>' +
+        (state.checked ? feedbackHtml : '') +
+        '<div class="timeline" aria-label="Events to order">' + eventsHtml + '</div>' +
+        '<div class="actions"><button type="button" id="btn-check">Check answer</button><button type="button" class="secondary" id="btn-reset">Reset order</button></div>';
+
+      document.getElementById('btn-check').addEventListener('click', checkAnswer);
+      document.getElementById('btn-reset').addEventListener('click', resetGame);
+
+      document.querySelectorAll('[data-move]').forEach(function (button) {
+        button.addEventListener('click', function (event) {
+          event.stopPropagation();
+          const index = Number(button.dataset.index);
+          moveEvent(index, button.dataset.move === 'up' ? index - 1 : index + 1);
+        });
+      });
+
+      document.querySelectorAll('.event').forEach(function (eventCard) {
+        eventCard.addEventListener('dragstart', function (event) {
+          state.dragIndex = Number(eventCard.dataset.index);
+          event.dataTransfer.effectAllowed = 'move';
+          event.dataTransfer.setData('text/plain', eventCard.dataset.index);
+        });
+        eventCard.addEventListener('dragover', function (event) {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'move';
+        });
+        eventCard.addEventListener('drop', function (event) {
+          event.preventDefault();
+          const fromIndex = state.dragIndex;
+          const toIndex = Number(eventCard.dataset.index);
+          state.dragIndex = null;
+          if (Number.isInteger(fromIndex) && fromIndex !== toIndex) moveEvent(fromIndex, toIndex);
+        });
+        eventCard.addEventListener('dragend', function () {
+          state.dragIndex = null;
+        });
+      });
+    }
+
+    render();
+  })();
+  </script>

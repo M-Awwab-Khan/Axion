@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vector projection</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.0/math.min.js"></script>
+  <style>
+    :root {
+      --surface-0: transparent;
+      --surface-1: #f5f5f3;
+      --surface-2: #ffffff;
+      --text-primary: #1e1e1c;
+      --text-secondary: #6b6b66;
+      --text-muted: #9c9c96;
+      --border: #e3e3df;
+      --border-strong: #c4c4be;
+      --border-accent: #2a78d6;
+      --bg-accent: #e8f1fb;
+      --text-accent: #2a78d6;
+      --bg-danger: #fceaea;
+      --text-danger: #d03b3b;
+      --bg-success: #e6f7e6;
+      --text-success: #0ca30c;
+      --bg-warning: #fff6e0;
+      --text-warning: #c98500;
+      --radius: 8px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface-0: transparent;
+        --surface-1: #2a2a28;
+        --surface-2: #323230;
+        --text-primary: #f0efec;
+        --text-secondary: #a8a8a2;
+        --text-muted: #7a7a74;
+        --border: #3f3f3c;
+        --border-strong: #555552;
+        --border-accent: #3987e5;
+        --bg-accent: #1a2a3d;
+        --text-accent: #3987e5;
+        --bg-danger: #3d2222;
+        --text-danger: #e66767;
+        --bg-success: #1a2e1a;
+        --text-success: #0ca30c;
+        --bg-warning: #3d3520;
+        --text-warning: #c98500;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 1rem;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 1.7;
+      color: var(--text-primary);
+      background: var(--surface-0);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    .widget {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 1rem;
+    }
+
+    .control-group {
+      background: var(--surface-1);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      border: 0.5px solid var(--border);
+      min-width: 0;
+    }
+
+    .control-group-title {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-primary);
+      margin: 0 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 0 0 8px;
+    }
+
+    .slider-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .slider-row label {
+      font-size: 14px;
+      color: var(--text-secondary);
+      min-width: 56px;
+    }
+
+    .slider-row input[type="range"] {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .slider-row .readout {
+      font-size: 14px;
+      font-weight: 500;
+      min-width: 56px;
+      text-align: right;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 1rem;
+    }
+
+    .metric {
+      background: var(--surface-1);
+      border-radius: var(--radius);
+      padding: 1rem;
+    }
+
+    .metric p { margin: 0; }
+
+    .metric .label {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .metric .value {
+      font-size: 24px;
+      font-weight: 500;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      word-break: break-all;
+    }
+
+    .metric .value.muted {
+      color: var(--text-muted);
+      font-size: 16px;
+      font-weight: 400;
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .swatch.dashed {
+      background: transparent !important;
+      border: 1.5px dashed currentColor;
+      box-sizing: border-box;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      height: 360px;
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      overflow: hidden;
+    }
+
+    .canvas-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .caption {
+      margin: 0.75rem 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .caption .error {
+      color: var(--text-danger);
+    }
+
+    @media (max-width: 520px) {
+      .controls {
+        grid-template-columns: 1fr;
+      }
+
+      .metrics {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="widget">
+    <h2 class="sr-only">Interactive diagram of two 2D vectors showing the projection of vector A onto vector B, with adjustable length and angle for each.</h2>
+
+    <div class="controls">
+      <div class="control-group">
+        <p class="control-group-title"><span class="dot" id="dot-a"></span> Vector A</p>
+        <div class="slider-row">
+          <label for="len-a">Length</label>
+          <input id="len-a" type="range" min="0.5" max="5" step="0.05" value="3.2" />
+          <span id="len-a-readout" class="readout">3.20</span>
+        </div>
+        <div class="slider-row">
+          <label for="ang-a">Angle</label>
+          <input id="ang-a" type="range" min="0" max="360" step="1" value="55" />
+          <span id="ang-a-readout" class="readout">55°</span>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <p class="control-group-title"><span class="dot" id="dot-b"></span> Vector B</p>
+        <div class="slider-row">
+          <label for="len-b">Length</label>
+          <input id="len-b" type="range" min="0.5" max="5" step="0.05" value="4" />
+          <span id="len-b-readout" class="readout">4.00</span>
+        </div>
+        <div class="slider-row">
+          <label for="ang-b">Angle</label>
+          <input id="ang-b" type="range" min="0" max="360" step="1" value="15" />
+          <span id="ang-b-readout" class="readout">15°</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="metrics" aria-live="polite">
+      <div class="metric">
+        <p class="label">Scalar projection</p>
+        <p id="m-scalar" class="value">—</p>
+      </div>
+      <div class="metric">
+        <p class="label">|proj<sub>B</sub> A|</p>
+        <p id="m-mag" class="value">—</p>
+      </div>
+      <div class="metric">
+        <p class="label">Angle between</p>
+        <p id="m-angle" class="value">—</p>
+      </div>
+    </div>
+
+    <div class="legend" aria-hidden="true">
+      <div class="legend-item"><span class="swatch" id="swatch-a"></span><span>A</span></div>
+      <div class="legend-item"><span class="swatch" id="swatch-b"></span><span>B</span></div>
+      <div class="legend-item"><span class="swatch" id="swatch-p"></span><span>proj<sub>B</sub> A</span></div>
+      <div class="legend-item"><span class="swatch dashed" id="swatch-drop"></span><span>Perpendicular drop</span></div>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="plot" role="img" aria-label="2D plane showing vectors A and B from the origin, the projection of A onto B, and a perpendicular drop from the tip of A.">Vector projection diagram</canvas>
+    </div>
+
+    <p id="caption" class="caption">Loading…</p>
+  </div>
+
+  <script>
+(function () {
+  const LEN_A = document.getElementById('len-a');
+  const ANG_A = document.getElementById('ang-a');
+  const LEN_B = document.getElementById('len-b');
+  const ANG_B = document.getElementById('ang-b');
+  const LEN_A_OUT = document.getElementById('len-a-readout');
+  const ANG_A_OUT = document.getElementById('ang-a-readout');
+  const LEN_B_OUT = document.getElementById('len-b-readout');
+  const ANG_B_OUT = document.getElementById('ang-b-readout');
+  const M_SCALAR = document.getElementById('m-scalar');
+  const M_MAG = document.getElementById('m-mag');
+  const M_ANGLE = document.getElementById('m-angle');
+  const CAPTION = document.getElementById('caption');
+  const canvas = document.getElementById('plot');
+  const ctx = canvas.getContext('2d');
+
+  const COLORS = {
+    light: {
+      a: '#2a78d6',
+      b: '#1baf7a',
+      p: '#eda100',
+      drop: '#9c9c96',
+      axis: '#c4c4be',
+      grid: 'rgba(128,128,128,0.15)',
+      label: '#6b6b66',
+      origin: '#1e1e1c'
+    },
+    dark: {
+      a: '#3987e5',
+      b: '#199e70',
+      p: '#c98500',
+      drop: '#7a7a74',
+      axis: '#555552',
+      grid: 'rgba(128,128,128,0.22)',
+      label: '#a8a8a2',
+      origin: '#f0efec'
+    }
+  };
+
+  function isDark() {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+
+  function palette() {
+    return isDark() ? COLORS.dark : COLORS.light;
+  }
+
+  function formatNum(v) {
+    if (v == null || !Number.isFinite(v)) return 'undefined';
+    if (Math.abs(v) >= 10000 || (Math.abs(v) > 0 && Math.abs(v) < 0.005)) {
+      return v.toExponential(2);
+    }
+    return v.toFixed(2);
+  }
+
+  function degToRad(deg) {
+    if (typeof math !== 'undefined') {
+      return math.unit(deg, 'deg').toNumber('rad');
+    }
+    return (deg * Math.PI) / 180;
+  }
+
+  function vectorFromPolar(length, angleDeg) {
+    const th = degToRad(angleDeg);
+    const cos = typeof math !== 'undefined' ? math.cos(th) : Math.cos(th);
+    const sin = typeof math !== 'undefined' ? math.sin(th) : Math.sin(th);
+    return { x: length * cos, y: length * sin };
+  }
+
+  function dot(u, v) {
+    if (typeof math !== 'undefined') {
+      return math.dot([u.x, u.y], [v.x, v.y]);
+    }
+    return u.x * v.x + u.y * v.y;
+  }
+
+  function mag(v) {
+    if (typeof math !== 'undefined') {
+      return math.sqrt(v.x * v.x + v.y * v.y);
+    }
+    return Math.sqrt(v.x * v.x + v.y * v.y);
+  }
+
+  function scale(v, k) {
+    return { x: v.x * k, y: v.y * k };
+  }
+
+  function computeProjection(A, B) {
+    const b2 = dot(B, B);
+    if (!Number.isFinite(b2) || b2 < 1e-12) {
+      return { scalar: null, proj: null, angleDeg: null };
+    }
+    const adb = dot(A, B);
+    const scalar = adb / mag(B);
+    const proj = scale(B, adb / b2);
+    const aMag = mag(A);
+    const bMag = mag(B);
+    let angleDeg = null;
+    if (aMag > 1e-12 && bMag > 1e-12) {
+      let c = adb / (aMag * bMag);
+      c = Math.max(-1, Math.min(1, c));
+      const rad = typeof math !== 'undefined' ? math.acos(c) : Math.acos(c);
+      angleDeg = (rad * 180) / Math.PI;
+    }
+    return { scalar: scalar, proj: proj, angleDeg: angleDeg };
+  }
+
+  function setLegendColors() {
+    const c = palette();
+    document.getElementById('dot-a').style.background = c.a;
+    document.getElementById('dot-b').style.background = c.b;
+    document.getElementById('swatch-a').style.background = c.a;
+    document.getElementById('swatch-b').style.background = c.b;
+    document.getElementById('swatch-p').style.background = c.p;
+    document.getElementById('swatch-drop').style.color = c.drop;
+  }
+
+  function layout() {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const w = Math.max(1, Math.floor(rect.width));
+    const h = Math.max(1, Math.floor(rect.height));
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { w: w, h: h };
+  }
+
+  function drawArrow(ox, oy, tipX, tipY, color, lineWidth) {
+    const dx = tipX - ox;
+    const dy = tipY - oy;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 2) {
+      ctx.beginPath();
+      ctx.arc(ox, oy, 3, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      return;
+    }
+    const head = Math.min(14, Math.max(8, len * 0.18));
+    const ux = dx / len;
+    const uy = dy / len;
+    const bx = tipX - ux * head;
+    const by = tipY - uy * head;
+    const px = -uy;
+    const py = ux;
+
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    ctx.beginPath();
+    ctx.moveTo(ox, oy);
+    ctx.lineTo(bx, by);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(bx + px * head * 0.45, by + py * head * 0.45);
+    ctx.lineTo(bx - px * head * 0.45, by - py * head * 0.45);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawLabel(px, py, text, color) {
+    ctx.font = '500 13px system-ui, sans-serif';
+    ctx.fillStyle = color;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, px, py);
+  }
+
+  function render() {
+    setLegendColors();
+    const c = palette();
+    const size = layout();
+    const w = size.w;
+    const h = size.h;
+
+    const lenA = parseFloat(LEN_A.value);
+    const angA = parseFloat(ANG_A.value);
+    const lenB = parseFloat(LEN_B.value);
+    const angB = parseFloat(ANG_B.value);
+
+    LEN_A_OUT.textContent = lenA.toFixed(2);
+    ANG_A_OUT.textContent = Math.round(angA) + '°';
+    LEN_B_OUT.textContent = lenB.toFixed(2);
+    ANG_B_OUT.textContent = Math.round(angB) + '°';
+
+    if (typeof math === 'undefined') {
+      CAPTION.textContent = 'Loading math engine…';
+      return;
+    }
+
+    const A = vectorFromPolar(lenA, angA);
+    const B = vectorFromPolar(lenB, angB);
+    const result = computeProjection(A, B);
+
+    // Metrics
+    if (result.scalar == null) {
+      M_SCALAR.textContent = 'undefined';
+      M_SCALAR.classList.add('muted');
+      M_MAG.textContent = 'undefined';
+      M_MAG.classList.add('muted');
+      M_ANGLE.textContent = 'undefined';
+      M_ANGLE.classList.add('muted');
+    } else {
+      M_SCALAR.textContent = formatNum(result.scalar);
+      M_SCALAR.classList.remove('muted');
+      M_MAG.textContent = formatNum(mag(result.proj));
+      M_MAG.classList.remove('muted');
+      M_ANGLE.textContent = result.angleDeg == null ? 'undefined' : formatNum(result.angleDeg) + '°';
+      M_ANGLE.classList.toggle('muted', result.angleDeg == null);
+    }
+
+    // World scale: fit max vector length with margin
+    const maxWorld = 5.5;
+    const pad = 28;
+    const scalePx = Math.min(w - 2 * pad, h - 2 * pad) / (2 * maxWorld);
+    const ox = w / 2;
+    const oy = h / 2;
+
+    function toPx(v) {
+      // Canvas y grows down; flip so +y is up
+      return { x: ox + v.x * scalePx, y: oy - v.y * scalePx };
+    }
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Grid
+    ctx.strokeStyle = c.grid;
+    ctx.lineWidth = 1;
+    for (let g = -5; g <= 5; g++) {
+      const vx = toPx({ x: g, y: 0 }).x;
+      ctx.beginPath();
+      ctx.moveTo(vx, pad);
+      ctx.lineTo(vx, h - pad);
+      ctx.stroke();
+      if (g !== 0) {
+        const hy = toPx({ x: 0, y: g }).y;
+        ctx.beginPath();
+        ctx.moveTo(pad, hy);
+        ctx.lineTo(w - pad, hy);
+        ctx.stroke();
+      }
+    }
+    // Axes
+    ctx.strokeStyle = c.axis;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(pad, oy);
+    ctx.lineTo(w - pad, oy);
+    ctx.moveTo(ox, pad);
+    ctx.lineTo(ox, h - pad);
+    ctx.stroke();
+
+    // Origin
+    ctx.beginPath();
+    ctx.arc(ox, oy, 3, 0, Math.PI * 2);
+    ctx.fillStyle = c.origin;
+    ctx.fill();
+
+    // Line of B (extends both ways)
+    if (mag(B) > 1e-9) {
+      const bHat = scale(B, 1 / mag(B));
+      const far = scale(bHat, maxWorld * 1.2);
+      const near = scale(bHat, -maxWorld * 1.2);
+      const pFar = toPx(far);
+      const pNear = toPx(near);
+      ctx.strokeStyle = c.b;
+      ctx.globalAlpha = 0.25;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(pNear.x, pNear.y);
+      ctx.lineTo(pFar.x, pFar.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
+
+    const pA = toPx(A);
+    const pB = toPx(B);
+
+    // Projection vector and perpendicular drop
+    if (result.proj) {
+      const pP = toPx(result.proj);
+
+      ctx.strokeStyle = c.drop;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(pA.x, pA.y);
+      ctx.lineTo(pP.x, pP.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      drawRightAngle(result, B, A, scalePx, ox, oy, c.drop);
+      drawArrow(ox, oy, pP.x, pP.y, c.p, 3);
+      drawLabel(pP.x + 8, pP.y - 12, 'proj', c.p);
+    }
+
+    // Vector B, then A on top
+    drawArrow(ox, oy, pB.x, pB.y, c.b, 2.5);
+    drawLabel(pB.x + 8, pB.y + 14, 'B', c.b);
+
+    drawArrow(ox, oy, pA.x, pA.y, c.a, 2.5);
+    drawLabel(pA.x + 8, pA.y - 12, 'A', c.a);
+
+    // Caption
+    if (result.scalar == null) {
+      CAPTION.innerHTML = '<span class="error">Undefined — vector B has zero length</span>';
+    } else {
+      const sign =
+        result.scalar > 0.02 ? 'same direction as B' :
+        result.scalar < -0.02 ? 'opposite to B' :
+        'orthogonal to B';
+      CAPTION.textContent =
+        'proj_B A = ' + formatNum(result.scalar) +
+        ' · |proj| = ' + formatNum(mag(result.proj)) +
+        ' · ' + sign;
+    }
+  }
+
+  function drawRightAngle(result, B, A, scalePx, ox, oy, color) {
+    const bMag = mag(B);
+    if (bMag < 1e-9) return;
+    const rej = { x: A.x - result.proj.x, y: A.y - result.proj.y };
+    const rMag = mag(rej);
+    if (rMag < 0.08) return;
+
+    const bHat = scale(B, 1 / bMag);
+    const along = result.scalar >= 0 ? bHat : scale(bHat, -1);
+    const rHat = scale(rej, 1 / rMag);
+    const s = 0.28;
+
+    const c1 = {
+      x: result.proj.x - along.x * s,
+      y: result.proj.y - along.y * s
+    };
+    const c2 = {
+      x: c1.x + rHat.x * s,
+      y: c1.y + rHat.y * s
+    };
+    const c3 = {
+      x: result.proj.x + rHat.x * s,
+      y: result.proj.y + rHat.y * s
+    };
+
+    function tp(v) {
+      return { x: ox + v.x * scalePx, y: oy - v.y * scalePx };
+    }
+    const p1 = tp(c1);
+    const p2 = tp(c2);
+    const p3 = tp(c3);
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.lineTo(p3.x, p3.y);
+    ctx.stroke();
+  }
+
+  [LEN_A, ANG_A, LEN_B, ANG_B].forEach(function (el) {
+    el.addEventListener('input', render);
+  });
+  window.addEventListener('resize', render);
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+
+  function boot() {
+    if (typeof math === 'undefined') {
+      CAPTION.textContent = 'Loading math engine…';
+      setTimeout(boot, 50);
+      return;
+    }
+    render();
+  }
+  boot();
+})();
+  </script>
+</body>
+</html>

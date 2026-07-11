@@ -1,0 +1,53 @@
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.26.0/tabler-icons.min.css" />
+
+<style>
+* { box-sizing: border-box; }
+    
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+    .stage { max-width: 1080px; margin: 0 auto; }
+    .intro { margin-bottom: 1.5rem; text-align: center; }
+    h1 { margin: 0 0 4px; font-size: 22px; font-weight: 500; }
+    .intro p { margin: 0; color: var(--text-secondary); font-size: 14px; }
+    .plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+    .plan { position: relative; display: flex; flex-direction: column; padding: 1.25rem; background: var(--surface-2); border: 0.5px solid var(--border); border-radius: 12px; }
+    .plan.popular { border: 2px solid var(--border-accent); padding: calc(1.25rem - 1.5px); }
+    .popular-label { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); padding: 2px 10px; background: var(--text-accent); color: var(--text-on-accent); border-radius: 12px; font-size: 11px; font-weight: 500; white-space: nowrap; }
+    .plan-name { margin: 0 0 4px; font-size: 18px; font-weight: 500; }
+    .plan-description { min-height: 48px; margin: 0 0 1rem; color: var(--text-secondary); font-size: 13px; line-height: 1.5; }
+    .price { margin: 0 0 1.25rem; font-size: 30px; font-weight: 500; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .price span { color: var(--text-secondary); font-size: 13px; font-weight: 400; }
+    .features { display: flex; flex-direction: column; gap: 8px; margin: 0 0 1.25rem; padding: 0; list-style: none; }
+    .features li { display: flex; gap: 8px; align-items: flex-start; color: var(--text-secondary); font-size: 13px; line-height: 1.5; }
+    .features i { margin-top: 3px; color: var(--text-success); font-size: 15px; }
+    .plan-button { width: 100%; margin-top: auto; padding: 8px 16px; border: 0.5px solid var(--border-strong); border-radius: var(--radius); background: var(--surface-2); color: var(--text-primary); cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 500; }
+    .plan-button:hover { border-color: var(--border-accent); color: var(--text-accent); }
+    .plan-button:active { background: var(--bg-accent); }
+    .popular .plan-button { border-color: var(--text-accent); background: var(--text-accent); color: var(--text-on-accent); }
+    .popular .plan-button:hover { filter: brightness(0.92); }
+    .plan-button:focus-visible { outline: 1.5px solid var(--border-accent); outline-offset: 2px; }
+    .message { min-height: 22px; margin: 1rem 0 0; color: var(--text-accent); font-size: 13px; text-align: center; }
+    @media (max-width: 720px) { .plans { grid-template-columns: 1fr; max-width: 420px; margin: 0 auto; } .plan-description { min-height: 0; } }
+</style>
+
+<div class="stage">
+    <h2 class="sr-only">Three pricing cards comparing Basic, Pro, and Enterprise plans, with Pro marked as most popular.</h2>
+    <div class="intro"><h1>Plans that grow with your team</h1><p>Choose the workspace that fits your next stage.</p></div>
+    <div class="plans">
+      <article class="plan"><h2 class="plan-name">Basic</h2><p class="plan-description">For individuals getting organized.</p><p class="price">$9 <span>/ month</span></p><ul class="features"><li><i class="ti ti-check" aria-hidden="true"></i><span>3 projects</span></li><li><i class="ti ti-check" aria-hidden="true"></i><span>1 GB file storage</span></li><li><i class="ti ti-check" aria-hidden="true"></i><span>Email support</span></li></ul><button class="plan-button" type="button" data-plan="Basic">Choose Basic</button></article>
+      <article class="plan popular"><span class="popular-label">Most popular</span><h2 class="plan-name">Pro</h2><p class="plan-description">For small teams that move quickly.</p><p class="price">$24 <span>/ month</span></p><ul class="features"><li><i class="ti ti-check" aria-hidden="true"></i><span>Unlimited projects</span></li><li><i class="ti ti-check" aria-hidden="true"></i><span>50 GB file storage</span></li><li><i class="ti ti-check" aria-hidden="true"></i><span>Priority support</span></li></ul><button class="plan-button" type="button" data-plan="Pro">Choose Pro</button></article>
+      <article class="plan"><h2 class="plan-name">Enterprise</h2><p class="plan-description">For organizations with advanced needs.</p><p class="price">$59 <span>/ month</span></p><ul class="features"><li><i class="ti ti-check" aria-hidden="true"></i><span>Unlimited projects</span></li><li><i class="ti ti-check" aria-hidden="true"></i><span>Unlimited storage</span></li><li><i class="ti ti-check" aria-hidden="true"></i><span>Dedicated support</span></li></ul><button class="plan-button" type="button" data-plan="Enterprise">Choose Enterprise</button></article>
+    </div>
+    <p class="message" id="message" aria-live="polite"></p>
+  </div>
+  <script>
+  (function () {
+    const state = { selectedPlan: null };
+    const message = document.getElementById('message');
+    document.querySelectorAll('[data-plan]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        state.selectedPlan = button.dataset.plan;
+        message.textContent = state.selectedPlan + ' selected for this demo.';
+      });
+    });
+  })();
+  </script>

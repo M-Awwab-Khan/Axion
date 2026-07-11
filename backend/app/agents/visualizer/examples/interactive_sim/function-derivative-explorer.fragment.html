@@ -1,0 +1,729 @@
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.0/math.min.js"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+    
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    .widget {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 1rem;
+    }
+
+    .field-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label {
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    .hint {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .expr-input {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: var(--radius);
+      border: 0.5px solid var(--border);
+      background: var(--surface-1);
+      color: var(--text-primary);
+      font-size: 14px;
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    .expr-input:focus {
+      outline: 1.5px solid var(--border-accent);
+      outline-offset: 1px;
+    }
+
+    .expr-input.is-invalid {
+      border-color: var(--text-danger);
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 0;
+    }
+
+    .slider-row label {
+      font-size: 14px;
+      color: var(--text-secondary);
+      min-width: 28px;
+    }
+
+    .slider-row input[type="range"] {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .slider-row .readout {
+      font-size: 14px;
+      font-weight: 500;
+      min-width: 52px;
+      text-align: right;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 1rem;
+    }
+
+    .metric {
+      background: var(--surface-1);
+      border-radius: var(--radius);
+      padding: 1rem;
+    }
+
+    .metric p {
+      margin: 0;
+    }
+
+    .metric .label {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .metric .value {
+      font-size: 24px;
+      font-weight: 500;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      word-break: break-all;
+    }
+
+    .metric .value.muted {
+      color: var(--text-muted);
+      font-size: 16px;
+      font-weight: 400;
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      height: 340px;
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      overflow: hidden;
+    }
+
+    .canvas-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .canvas-wrap canvas.is-dragging {
+      cursor: grabbing;
+    }
+
+    .caption {
+      margin: 0.75rem 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .caption .error {
+      color: var(--text-danger);
+    }
+
+    .deriv-formula {
+      margin: 0.5rem 0 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    @media (max-width: 520px) {
+      .metrics {
+        grid-template-columns: 1fr;
+      }
+    }
+</style>
+
+<div class="widget">
+    <h2 class="sr-only">Interactive graph showing a function and its derivative, with a draggable point on the curve and the tangent line at that point.</h2>
+
+    <div class="controls">
+      <div class="field-row">
+        <label class="field-label" for="expr">Function f(x)</label>
+        <input
+          id="expr"
+          class="expr-input"
+          type="text"
+          value="x^3 - 3*sin(x)"
+          spellcheck="false"
+          autocomplete="off"
+          aria-describedby="expr-hint"
+        />
+        <p id="expr-hint" class="hint">Operators + − * / ^ ( ). Functions sin cos tan log ln sqrt exp abs. Constants pi e. Variable x.</p>
+      </div>
+
+      <div class="slider-row">
+        <label for="x0">x₀</label>
+        <input id="x0" type="range" min="-5" max="5" step="0.01" value="1" />
+        <span id="x0-readout" class="readout">1.00</span>
+      </div>
+    </div>
+
+    <div class="metrics" aria-live="polite">
+      <div class="metric">
+        <p class="label">x₀</p>
+        <p id="m-x0" class="value">1.00</p>
+      </div>
+      <div class="metric">
+        <p class="label">f(x₀)</p>
+        <p id="m-fx" class="value">—</p>
+      </div>
+      <div class="metric">
+        <p class="label">Slope f′(x₀)</p>
+        <p id="m-slope" class="value">—</p>
+      </div>
+    </div>
+
+    <div class="legend" aria-hidden="true">
+      <div class="legend-item"><span class="swatch" id="swatch-f"></span><span>f(x)</span></div>
+      <div class="legend-item"><span class="swatch" id="swatch-fp"></span><span>f′(x)</span></div>
+      <div class="legend-item"><span class="swatch" id="swatch-tan"></span><span>Tangent</span></div>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="plot" role="img" aria-label="Plot of the function, its derivative, and the tangent line at the selected point.">Plot of f, f′, and the tangent at x₀.</canvas>
+    </div>
+
+    <p id="caption" class="caption">Loading…</p>
+    <p id="deriv-formula" class="deriv-formula"></p>
+  </div>
+
+  <script>
+(function () {
+  const X_MIN = -5;
+  const X_MAX = 5;
+  const SAMPLES = 140;
+  const PAD = { top: 16, right: 16, bottom: 28, left: 44 };
+
+  const COLORS = {
+    light: { f: '#2a78d6', fp: '#1baf7a', tan: '#eda100', axis: '#9c9c96', grid: 'rgba(128,128,128,0.15)', point: '#1e1e1c' },
+    dark:  { f: '#3987e5', fp: '#199e70', tan: '#c98500', axis: '#7a7a74', grid: 'rgba(128,128,128,0.22)', point: '#f0efec' }
+  };
+
+  const exprInput = document.getElementById('expr');
+  const x0Slider = document.getElementById('x0');
+  const x0Readout = document.getElementById('x0-readout');
+  const mX0 = document.getElementById('m-x0');
+  const mFx = document.getElementById('m-fx');
+  const mSlope = document.getElementById('m-slope');
+  const caption = document.getElementById('caption');
+  const derivFormula = document.getElementById('deriv-formula');
+  const canvas = document.getElementById('plot');
+  const ctx = canvas.getContext('2d');
+
+  let x0 = 1;
+  let fCompiled = null;
+  let fpCompiled = null;
+  let f = null;
+  let fp = null;
+  let derivText = '';
+  let usingNumerical = false;
+  let exprError = null;
+  let lastGoodExpr = null;
+  let dragging = false;
+
+  function isDark() {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+
+  function palette() {
+    return isDark() ? COLORS.dark : COLORS.light;
+  }
+
+  function safeCompile(expr) {
+    const allowed = /^[0-9x y\s\+\-\*\/\^\(\)\.,a-z]+$/i;
+    if (!allowed.test(expr)) throw new Error('Invalid characters in expression');
+    const banned = ['import', 'require', 'constructor', 'prototype', '__proto__', 'eval'];
+    const lower = expr.toLowerCase();
+    if (banned.some(function (b) { return lower.includes(b); })) throw new Error('Disallowed token');
+    return math.parse(expr).compile();
+  }
+
+  function numericalDerivative(fn, x, h) {
+    h = h == null ? 1e-5 : h;
+    return (fn(x + h) - fn(x - h)) / (2 * h);
+  }
+
+  function safeEvaluate(fn, x) {
+    try {
+      const y = fn(x);
+      if (!Number.isFinite(y)) return null;
+      return y;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function formatNum(v) {
+    if (v == null || !Number.isFinite(v)) return 'undefined';
+    if (Math.abs(v) >= 10000 || (Math.abs(v) > 0 && Math.abs(v) < 0.005)) {
+      return v.toExponential(2);
+    }
+    return v.toFixed(2);
+  }
+
+  function recompile(raw) {
+    const expr = (raw || '').trim();
+    if (!expr) {
+      exprError = 'Enter a function of x';
+      return false;
+    }
+    if (typeof math === 'undefined') {
+      exprError = 'Loading math engine…';
+      return false;
+    }
+    try {
+      const compiled = safeCompile(expr);
+      const evalF = function (x) { return compiled.evaluate({ x: x }); };
+      // Smoke-test at a few points so bad grammar fails here
+      safeEvaluate(evalF, 0);
+      safeEvaluate(evalF, 1);
+
+      let dText = '';
+      let dFn = null;
+      let numerical = false;
+      try {
+        const derivNode = math.derivative(expr, 'x');
+        dText = derivNode.toString();
+        const dCompiled = derivNode.compile();
+        dFn = function (x) { return dCompiled.evaluate({ x: x }); };
+        safeEvaluate(dFn, 0);
+      } catch (e) {
+        numerical = true;
+        dText = 'numerical approximation';
+        dFn = function (x) { return numericalDerivative(evalF, x); };
+      }
+
+      fCompiled = compiled;
+      fpCompiled = dFn;
+      f = evalF;
+      fp = dFn;
+      derivText = dText;
+      usingNumerical = numerical;
+      exprError = null;
+      lastGoodExpr = expr;
+      return true;
+    } catch (e) {
+      exprError = 'Invalid expression';
+      return false;
+    }
+  }
+
+  function sampleCurve(fn) {
+    const pts = [];
+    let segment = [];
+    for (let i = 0; i <= SAMPLES; i++) {
+      const x = X_MIN + (X_MAX - X_MIN) * (i / SAMPLES);
+      const y = safeEvaluate(fn, x);
+      if (y == null) {
+        if (segment.length) {
+          pts.push(segment);
+          segment = [];
+        }
+      } else {
+        segment.push({ x: x, y: y });
+      }
+    }
+    if (segment.length) pts.push(segment);
+    return pts;
+  }
+
+  function yExtent(segmentsList) {
+    let lo = Infinity;
+    let hi = -Infinity;
+    segmentsList.forEach(function (segs) {
+      segs.forEach(function (seg) {
+        seg.forEach(function (p) {
+          if (p.y < lo) lo = p.y;
+          if (p.y > hi) hi = p.y;
+        });
+      });
+    });
+    if (!Number.isFinite(lo) || !Number.isFinite(hi)) {
+      return { ymin: -2, ymax: 2 };
+    }
+    // Include the tangent neighborhood around x0 so the line is visible
+    if (f && fp) {
+      const y0 = safeEvaluate(f, x0);
+      const s = safeEvaluate(fp, x0);
+      if (y0 != null && s != null) {
+        const span = (X_MAX - X_MIN) * 0.35;
+        const yL = y0 + s * (-span);
+        const yR = y0 + s * span;
+        lo = Math.min(lo, y0, yL, yR);
+        hi = Math.max(hi, y0, yL, yR);
+      }
+    }
+    if (lo === hi) {
+      lo -= 1;
+      hi += 1;
+    }
+    const pad = (hi - lo) * 0.12;
+    // Soft-cap only pathological ranges (e.g. near poles) so axes stay readable
+    const range = (hi - lo) + 2 * pad;
+    if (range > 400) {
+      const mid = (hi + lo) / 2;
+      return { ymin: mid - 200, ymax: mid + 200 };
+    }
+    return { ymin: lo - pad, ymax: hi + pad };
+  }
+
+  function layout() {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const w = Math.max(1, Math.floor(rect.width));
+    const h = Math.max(1, Math.floor(rect.height));
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { w: w, h: h };
+  }
+
+  function makeMaps(w, h, ymin, ymax) {
+    const pw = w - PAD.left - PAD.right;
+    const ph = h - PAD.top - PAD.bottom;
+    return {
+      xToPx: function (x) { return PAD.left + ((x - X_MIN) / (X_MAX - X_MIN)) * pw; },
+      yToPx: function (y) { return PAD.top + ((ymax - y) / (ymax - ymin)) * ph; },
+      pxToX: function (px) { return X_MIN + ((px - PAD.left) / pw) * (X_MAX - X_MIN); },
+      pw: pw,
+      ph: ph
+    };
+  }
+
+  function drawSegments(map, segs, color, lineWidth) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    segs.forEach(function (seg) {
+      if (seg.length < 2) return;
+      ctx.beginPath();
+      seg.forEach(function (p, i) {
+        const px = map.xToPx(p.x);
+        const py = map.yToPx(p.y);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+    });
+  }
+
+  function drawAxes(map, w, h, ymin, ymax) {
+    const c = palette();
+    ctx.strokeStyle = c.grid;
+    ctx.lineWidth = 1;
+    ctx.fillStyle = c.axis;
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+
+    // Horizontal grid + y labels
+    const yTicks = 5;
+    for (let i = 0; i <= yTicks; i++) {
+      const y = ymin + (ymax - ymin) * (i / yTicks);
+      const py = map.yToPx(y);
+      ctx.beginPath();
+      ctx.moveTo(PAD.left, py);
+      ctx.lineTo(w - PAD.right, py);
+      ctx.stroke();
+      ctx.fillText(formatNum(y), PAD.left - 6, py);
+    }
+
+    // Vertical axis line at x=0 if in range
+    ctx.strokeStyle = c.axis;
+    ctx.lineWidth = 1;
+    if (X_MIN < 0 && X_MAX > 0) {
+      const zx = map.xToPx(0);
+      ctx.beginPath();
+      ctx.moveTo(zx, PAD.top);
+      ctx.lineTo(zx, h - PAD.bottom);
+      ctx.stroke();
+    }
+    // Horizontal axis at y=0 if in range
+    if (ymin < 0 && ymax > 0) {
+      const zy = map.yToPx(0);
+      ctx.beginPath();
+      ctx.moveTo(PAD.left, zy);
+      ctx.lineTo(w - PAD.right, zy);
+      ctx.stroke();
+    }
+
+    // x labels
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = c.axis;
+    const xTicks = [-5, -2.5, 0, 2.5, 5];
+    xTicks.forEach(function (x) {
+      const px = map.xToPx(x);
+      ctx.fillText(formatNum(x), px, h - PAD.bottom + 6);
+    });
+  }
+
+  function setLegendColors() {
+    const c = palette();
+    document.getElementById('swatch-f').style.background = c.f;
+    document.getElementById('swatch-fp').style.background = c.fp;
+    document.getElementById('swatch-tan').style.background = c.tan;
+  }
+
+  function trendWord(slope) {
+    if (slope == null || !Number.isFinite(slope)) return 'undefined';
+    if (Math.abs(slope) < 0.05) return 'flat';
+    return slope > 0 ? 'rising' : 'falling';
+  }
+
+  function render() {
+    setLegendColors();
+    const c = palette();
+    const size = layout();
+    const w = size.w;
+    const h = size.h;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Update x0 from slider (slider is source of truth during non-drag render calls)
+    x0 = parseFloat(x0Slider.value);
+    if (!Number.isFinite(x0)) x0 = 0;
+    x0 = Math.max(X_MIN, Math.min(X_MAX, x0));
+    x0Readout.textContent = x0.toFixed(2);
+    mX0.textContent = x0.toFixed(2);
+
+    if (typeof math === 'undefined') {
+      caption.innerHTML = 'Loading math engine…';
+      mFx.textContent = '—';
+      mSlope.textContent = '—';
+      mFx.classList.add('muted');
+      mSlope.classList.add('muted');
+      return;
+    }
+
+    // Ensure we have a compiled function
+    if (!f && !exprError) {
+      recompile(exprInput.value);
+    }
+
+    if (!f) {
+      mFx.textContent = '—';
+      mSlope.textContent = '—';
+      mFx.classList.add('muted');
+      mSlope.classList.add('muted');
+      caption.innerHTML = '<span class="error">' + (exprError || 'Invalid expression') + '</span>';
+      derivFormula.textContent = '';
+      // Still draw empty axes
+      const emptyMap = makeMaps(w, h, -2, 2);
+      drawAxes(emptyMap, w, h, -2, 2);
+      return;
+    }
+
+    const fSegs = sampleCurve(f);
+    const fpSegs = sampleCurve(fp);
+    const extent = yExtent([fSegs, fpSegs]);
+    const map = makeMaps(w, h, extent.ymin, extent.ymax);
+
+    drawAxes(map, w, h, extent.ymin, extent.ymax);
+    drawSegments(map, fSegs, c.f, 2);
+    drawSegments(map, fpSegs, c.fp, 2);
+
+    const y0 = safeEvaluate(f, x0);
+    const s = safeEvaluate(fp, x0);
+
+    // Tangent line
+    if (y0 != null && s != null) {
+      const span = (X_MAX - X_MIN) * 0.4;
+      const xL = Math.max(X_MIN, x0 - span);
+      const xR = Math.min(X_MAX, x0 + span);
+      const yL = y0 + s * (xL - x0);
+      const yR = y0 + s * (xR - x0);
+      ctx.strokeStyle = c.tan;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(map.xToPx(xL), map.yToPx(yL));
+      ctx.lineTo(map.xToPx(xR), map.yToPx(yR));
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Point on f
+    if (y0 != null) {
+      const px = map.xToPx(x0);
+      const py = map.yToPx(y0);
+      ctx.beginPath();
+      ctx.arc(px, py, 6, 0, Math.PI * 2);
+      ctx.fillStyle = c.f;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = isDark() ? '#1e1e1c' : '#ffffff';
+      ctx.stroke();
+    }
+
+    // Metrics
+    if (y0 == null) {
+      mFx.textContent = 'undefined';
+      mFx.classList.add('muted');
+    } else {
+      mFx.textContent = formatNum(y0);
+      mFx.classList.remove('muted');
+    }
+    if (s == null) {
+      mSlope.textContent = 'undefined';
+      mSlope.classList.add('muted');
+    } else {
+      mSlope.textContent = formatNum(s);
+      mSlope.classList.remove('muted');
+    }
+
+    if (exprError) {
+      caption.innerHTML = '<span class="error">' + exprError + '</span> · showing last valid function';
+    } else if (y0 == null || s == null) {
+      caption.textContent = 'x₀ = ' + x0.toFixed(2) + ' · undefined at this point';
+    } else {
+      caption.textContent =
+        'x₀ = ' + x0.toFixed(2) +
+        ' · f(x₀) = ' + formatNum(y0) +
+        ' · slope = ' + formatNum(s) +
+        ' · ' + trendWord(s);
+    }
+
+    if (usingNumerical) {
+      derivFormula.textContent = "f′(x) ≈ " + derivText;
+    } else if (derivText) {
+      derivFormula.textContent = "f′(x) = " + derivText;
+    } else {
+      derivFormula.textContent = '';
+    }
+  }
+
+  function setX0(v) {
+    v = Math.max(X_MIN, Math.min(X_MAX, v));
+    x0 = v;
+    x0Slider.value = String(v);
+    render();
+  }
+
+  function pointerToX(evt) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+    const px = clientX - rect.left;
+    const size = { w: rect.width, h: rect.height };
+    const map = makeMaps(size.w, size.h, 0, 1);
+    return map.pxToX(px);
+  }
+
+  function onPointerDown(evt) {
+    if (!f) return;
+    dragging = true;
+    canvas.classList.add('is-dragging');
+    setX0(pointerToX(evt));
+    evt.preventDefault();
+  }
+
+  function onPointerMove(evt) {
+    if (!dragging) return;
+    setX0(pointerToX(evt));
+    evt.preventDefault();
+  }
+
+  function onPointerUp() {
+    dragging = false;
+    canvas.classList.remove('is-dragging');
+  }
+
+  exprInput.addEventListener('input', function () {
+    const ok = recompile(exprInput.value);
+    exprInput.classList.toggle('is-invalid', !ok);
+    // If invalid mid-edit, keep last good f/fp so the plot doesn't blank out
+    if (!ok && lastGoodExpr && f) {
+      // leave f as-is; exprError already set
+    }
+    render();
+  });
+
+  x0Slider.addEventListener('input', render);
+
+  canvas.addEventListener('mousedown', onPointerDown);
+  window.addEventListener('mousemove', onPointerMove);
+  window.addEventListener('mouseup', onPointerUp);
+  canvas.addEventListener('touchstart', onPointerDown, { passive: false });
+  window.addEventListener('touchmove', onPointerMove, { passive: false });
+  window.addEventListener('touchend', onPointerUp);
+
+  window.addEventListener('resize', render);
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+
+  function boot() {
+    if (typeof math === 'undefined') {
+      caption.textContent = 'Loading math engine…';
+      setTimeout(boot, 50);
+      return;
+    }
+    recompile(exprInput.value);
+    render();
+  }
+
+  boot();
+})();
+  </script>

@@ -1,0 +1,197 @@
+<style>
+* { box-sizing: border-box; }
+
+    
+
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0);
+    }
+
+    .widget { max-width: 720px; margin: 0 auto; }
+
+    .legend {
+      display: flex; gap: 16px; flex-wrap: wrap;
+      margin-bottom: 0.75rem; font-size: 13px; color: var(--text-secondary);
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .swatch { width: 12px; height: 12px; border-radius: 2px; flex-shrink: 0; }
+    .swatch.dot   { width: 10px; height: 10px; border-radius: 50%; background: var(--series-1); opacity: 0.75; }
+    .swatch.trend { background: transparent; border-top: 2px solid var(--text-secondary); height: 0; }
+
+    .chart-wrap {
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      padding: 1rem;
+    }
+
+    .caption {
+      margin: 0.75rem 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+</style>
+
+<div class="widget">
+    <div class="legend" aria-hidden="true">
+      <div class="legend-item"><span class="swatch dot"></span><span>Student (hours studied, exam score)</span></div>
+      <div class="legend-item"><span class="swatch trend"></span><span>Linear trend line</span></div>
+    </div>
+
+    <div class="chart-wrap">
+      <div style="position:relative; height:360px;">
+        <canvas id="scatter-chart" role="img"
+          aria-label="Scatter plot of hours studied versus exam score for 40 students, showing a positive linear trend.">
+          <span class="sr-only">See the data table below for the 40 data points.</span>
+        </canvas>
+      </div>
+    </div>
+
+    <p class="caption" id="caption">Illustrative dataset · 40 synthetic students. The two variables move together, but correlation is not causation — other factors drive both.</p>
+
+    <table class="sr-only">
+      <caption>Hours studied versus exam score for 40 synthetic students.</caption>
+      <thead><tr><th scope="col">Hours studied</th><th scope="col">Exam score</th></tr></thead>
+      <tbody id="data-table-body"></tbody>
+    </table>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <script>
+(function () {
+  "use strict";
+
+  // ---- Synthesize 40 (hours, score) pairs with positive correlation ----
+  // True relationship: score ≈ 40 + 4.2 * hours + noise. Hours ~ U(1, 12).
+  function seeded(seed) {
+    var s = seed;
+    return function () { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+  }
+  var rng = seeded(11);
+  function gauss() {
+    var u = Math.max(rng(), 1e-9), v = rng();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+
+  var N = 40;
+  var points = [];
+  for (var i = 0; i < N; i++) {
+    var hours = 1 + rng() * 11;               // 1..12
+    var score = 40 + 4.2 * hours + gauss() * 9; // + noise
+    score = Math.max(0, Math.min(100, score));
+    points.push({
+      x: Math.round(hours * 10) / 10,
+      y: Math.round(score * 10) / 10
+    });
+  }
+
+  // ---- Pearson correlation + ordinary least-squares trend line ----
+  var sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0;
+  points.forEach(function (p) {
+    sumX += p.x; sumY += p.y; sumXY += p.x * p.y; sumX2 += p.x * p.x;
+  });
+  var meanX = sumX / N, meanY = sumY / N;
+  var slope = (sumXY - N * meanX * meanY) / (sumX2 - N * meanX * meanX);
+  var intercept = meanY - slope * meanX;
+
+  var num = 0, denX = 0, denY = 0;
+  points.forEach(function (p) {
+    num += (p.x - meanX) * (p.y - meanY);
+    denX += (p.x - meanX) * (p.x - meanX);
+    denY += (p.y - meanY) * (p.y - meanY);
+  });
+  var r = num / Math.sqrt(denX * denY);
+  var r2 = r * r;
+
+  // trend endpoints across the hours range
+  var xMin = 0, xMax = 13;
+  var trend = [
+    { x: xMin, y: slope * xMin + intercept },
+    { x: xMax, y: slope * xMax + intercept }
+  ];
+
+  // ---- Accessible table ----
+  var rows = "";
+  points.forEach(function (p) {
+    rows += "<tr><td>" + p.x.toFixed(1) + "</td><td>" + p.y.toFixed(1) + "</td></tr>";
+  });
+  document.getElementById("data-table-body").innerHTML = rows;
+
+  // annotate caption with computed r
+  document.getElementById("caption").textContent =
+    "Illustrative dataset · 40 synthetic students · Pearson r = " +
+    r.toFixed(2) + " (R² = " + r2.toFixed(2) +
+    "). The two variables move together, but correlation is not causation — other factors may drive both.";
+
+  // ---- Theme ----
+  var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  var seriesColor = dark ? "#3987e5" : "#2a78d6";
+  var trendColor = dark ? "#a8a8a2" : "#6b6b66";
+  var tickColor = trendColor;
+  var gridColor = "rgba(128,128,128,0.15)";
+
+  new Chart(document.getElementById("scatter-chart"), {
+    type: "scatter",
+    data: {
+      datasets: [
+        {
+          label: "Students",
+          data: points,
+          backgroundColor: seriesColor,
+          borderColor: "transparent",
+          pointRadius: 4.5,
+          pointHoverRadius: 6,
+          opacity: 0.75
+        },
+        {
+          label: "Trend line",
+          type: "line",
+          data: trend,
+          borderColor: trendColor,
+          borderWidth: 2,
+          pointRadius: 0,
+          fill: false,
+          tension: 0
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: dark ? "#323230" : "#ffffff",
+          titleColor: dark ? "#f0efec" : "#1e1e1c",
+          bodyColor: dark ? "#f0efec" : "#1e1e1c",
+          padding: 8, cornerRadius: 6, displayColors: false,
+          filter: function (item) { return item.datasetIndex === 0; }, // no tooltip on trend line
+          callbacks: {
+            title: function () { return "Student"; },
+            label: function (item) {
+              return "Hours studied " + Number(item.parsed.x).toFixed(1) +
+                " · score " + Number(item.parsed.y).toFixed(1);
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          type: "linear",
+          title: { display: true, text: "Hours studied per week", color: tickColor, font: { size: 13 } },
+          ticks: { color: tickColor, callback: function (v) { return Number(v).toFixed(0); } },
+          grid: { color: gridColor },
+          min: 0, max: 13
+        },
+        y: {
+          title: { display: true, text: "Exam score (out of 100)", color: tickColor, font: { size: 13 } },
+          ticks: { color: tickColor, callback: function (v) { return Number(v).toFixed(0); } },
+          grid: { color: gridColor },
+          min: 0, max: 100
+        }
+      }
+    }
+  });
+})();
+  </script>

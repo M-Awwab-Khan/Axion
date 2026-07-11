@@ -1,0 +1,510 @@
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.26.0/tabler-icons.min.css" />
+
+<style>
+* { box-sizing: border-box; }
+
+    
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    .widget {
+      max-width: 520px;
+      margin: 0 auto;
+    }
+
+    .progress {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    .progress strong {
+      font-weight: 500;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .card {
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      padding: 1.25rem;
+    }
+
+    .instruction {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin: 0 0 1rem;
+      text-align: center;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .col-title {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin: 0 0 8px;
+      text-align: center;
+    }
+
+    .tiles {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .tile {
+      padding: 12px 10px;
+      border-radius: var(--radius);
+      border: 0.5px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text-primary);
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: inherit;
+      text-align: center;
+      transition: border-color 0.1s linear, background 0.1s linear;
+    }
+
+    .tile.symbol {
+      font-size: 18px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tile:focus-visible {
+      outline: 1.5px solid var(--border-accent);
+      outline-offset: 2px;
+    }
+
+    .tile.selected {
+      border: 2px solid var(--border-accent);
+      background: var(--bg-accent);
+      color: var(--text-accent);
+    }
+
+    .tile.matched {
+      background: var(--bg-success);
+      color: var(--text-success);
+      border-color: var(--text-success);
+      cursor: default;
+      opacity: 0.85;
+    }
+
+    .tile.wrong {
+      background: var(--bg-danger);
+      color: var(--text-danger);
+      border-color: var(--text-danger);
+    }
+
+    .tile:disabled {
+      cursor: default;
+    }
+
+    .feedback {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 40px;
+      margin-top: 1rem;
+      padding: 8px 12px;
+      border-radius: var(--radius);
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .feedback.idle {
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .feedback.correct {
+      background: var(--bg-success);
+      color: var(--text-success);
+    }
+
+    .feedback.incorrect {
+      background: var(--bg-danger);
+      color: var(--text-danger);
+    }
+
+    .summary {
+      text-align: center;
+      padding: 1rem 0.5rem;
+    }
+
+    .summary-title {
+      font-size: 18px;
+      font-weight: 500;
+      margin: 0 0 0.5rem;
+    }
+
+    .summary-score {
+      font-size: 32px;
+      font-weight: 500;
+      margin: 0.5rem 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .summary-detail {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin: 0 0 1.25rem;
+    }
+
+    .stats-row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 1.25rem;
+    }
+
+    .stat {
+      flex: 1;
+      background: var(--surface-2);
+      border-radius: var(--radius);
+      padding: 0.75rem;
+      border: 0.5px solid var(--border);
+    }
+
+    .stat .label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin: 0 0 2px;
+    }
+
+    .stat .value {
+      font-size: 18px;
+      font-weight: 500;
+      margin: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    button.primary {
+      padding: 8px 16px;
+      border-radius: var(--radius);
+      border: none;
+      background: var(--text-accent);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    button.primary:focus-visible {
+      outline: 1.5px solid var(--border-accent);
+      outline-offset: 2px;
+    }
+</style>
+
+<div class="widget">
+    <h2 class="sr-only">Matching game: pair six element symbols with their names. Tracks correct and incorrect attempts and elapsed time.</h2>
+
+    <div class="progress" aria-live="polite">
+      <span>Matched <strong id="matched-label">0</strong> / <strong>6</strong></span>
+      <span>Correct <strong id="correct-label">0</strong> · Misses <strong id="miss-label">0</strong></span>
+      <span>Time <strong id="time-label">0.0</strong> s</span>
+    </div>
+
+    <div class="card" id="main"></div>
+  </div>
+
+  <script>
+(function () {
+  const PAIRS = [
+    { symbol: 'Na', name: 'Sodium' },
+    { symbol: 'O', name: 'Oxygen' },
+    { symbol: 'Fe', name: 'Iron' },
+    { symbol: 'C', name: 'Carbon' },
+    { symbol: 'He', name: 'Helium' },
+    { symbol: 'Au', name: 'Gold' }
+  ];
+
+  const state = {
+    score: 0,
+    round: 0,
+    totalRounds: PAIRS.length,
+    status: 'playing', // 'playing' | 'complete'
+    symbols: [],
+    names: [],
+    matched: {}, // symbol id -> true
+    selectedSymbol: null,
+    selectedName: null,
+    correct: 0,
+    incorrect: 0,
+    feedback: null, // null | 'correct' | 'incorrect'
+    flashWrong: null, // { symbol, name } briefly
+    startTime: null,
+    endTime: null,
+    timerId: null
+  };
+
+  const main = document.getElementById('main');
+  const matchedLabel = document.getElementById('matched-label');
+  const correctLabel = document.getElementById('correct-label');
+  const missLabel = document.getElementById('miss-label');
+  const timeLabel = document.getElementById('time-label');
+
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i];
+      a[i] = a[j];
+      a[j] = t;
+    }
+    return a;
+  }
+
+  function elapsedSec() {
+    if (!state.startTime) return 0;
+    var end = state.endTime || Date.now();
+    return (end - state.startTime) / 1000;
+  }
+
+  function formatTime(s) {
+    if (!Number.isFinite(s)) return '0.0';
+    return s.toFixed(1);
+  }
+
+  function stopTimer() {
+    if (state.timerId != null) {
+      clearInterval(state.timerId);
+      state.timerId = null;
+    }
+  }
+
+  function startTimer() {
+    stopTimer();
+    state.startTime = Date.now();
+    state.endTime = null;
+    state.timerId = setInterval(function () {
+      if (state.status === 'playing') {
+        timeLabel.textContent = formatTime(elapsedSec());
+      }
+    }, 100);
+  }
+
+  function resetGame() {
+    stopTimer();
+    state.score = 0;
+    state.round = 0;
+    state.status = 'playing';
+    state.symbols = shuffle(PAIRS.map(function (p) {
+      return { id: p.symbol, label: p.symbol };
+    }));
+    state.names = shuffle(PAIRS.map(function (p) {
+      return { id: p.symbol, label: p.name };
+    }));
+    state.matched = {};
+    state.selectedSymbol = null;
+    state.selectedName = null;
+    state.correct = 0;
+    state.incorrect = 0;
+    state.feedback = null;
+    state.flashWrong = null;
+    startTimer();
+    render();
+  }
+
+  function matchedCount() {
+    return Object.keys(state.matched).length;
+  }
+
+  function tryMatch() {
+    if (state.selectedSymbol == null || state.selectedName == null) return;
+    var sym = state.selectedSymbol;
+    var nam = state.selectedName;
+    if (sym === nam) {
+      state.matched[sym] = true;
+      state.correct += 1;
+      state.score += 1;
+      state.feedback = 'correct';
+      state.selectedSymbol = null;
+      state.selectedName = null;
+      state.flashWrong = null;
+      if (matchedCount() >= state.totalRounds) {
+        state.status = 'complete';
+        state.endTime = Date.now();
+        stopTimer();
+      }
+      render();
+    } else {
+      state.incorrect += 1;
+      state.feedback = 'incorrect';
+      state.flashWrong = { symbol: sym, name: nam };
+      render();
+      setTimeout(function () {
+        if (state.status !== 'playing') return;
+        state.selectedSymbol = null;
+        state.selectedName = null;
+        state.flashWrong = null;
+        state.feedback = null;
+        render();
+      }, 650);
+    }
+  }
+
+  function selectSymbol(id) {
+    if (state.status !== 'playing') return;
+    if (state.matched[id]) return;
+    if (state.flashWrong) return;
+    state.selectedSymbol = id;
+    state.feedback = null;
+    render();
+    tryMatch();
+  }
+
+  function selectName(id) {
+    if (state.status !== 'playing') return;
+    if (state.matched[id]) return;
+    if (state.flashWrong) return;
+    state.selectedName = id;
+    state.feedback = null;
+    render();
+    tryMatch();
+  }
+
+  function renderProgress() {
+    matchedLabel.textContent = String(matchedCount());
+    correctLabel.textContent = String(state.correct);
+    missLabel.textContent = String(state.incorrect);
+    timeLabel.textContent = formatTime(elapsedSec());
+  }
+
+  function tileClass(kind, id) {
+    var cls = 'tile ' + kind;
+    if (state.matched[id]) cls += ' matched';
+    if (kind === 'symbol' && state.selectedSymbol === id) cls += ' selected';
+    if (kind === 'name' && state.selectedName === id) cls += ' selected';
+    if (state.flashWrong) {
+      if (kind === 'symbol' && state.flashWrong.symbol === id) cls += ' wrong';
+      if (kind === 'name' && state.flashWrong.name === id) cls += ' wrong';
+    }
+    return cls;
+  }
+
+  function render() {
+    renderProgress();
+
+    if (state.status === 'complete') {
+      var accuracy =
+        state.correct + state.incorrect > 0
+          ? (state.correct / (state.correct + state.incorrect)) * 100
+          : 100;
+      main.innerHTML =
+        '<div class="summary">' +
+        '<p class="summary-title">All elements matched</p>' +
+        '<p class="summary-score">' +
+        state.correct +
+        ' correct</p>' +
+        '<div class="stats-row">' +
+        '<div class="stat"><p class="label">Misses</p><p class="value">' +
+        state.incorrect +
+        '</p></div>' +
+        '<div class="stat"><p class="label">Time</p><p class="value">' +
+        formatTime(elapsedSec()) +
+        ' s</p></div>' +
+        '<div class="stat"><p class="label">Accuracy</p><p class="value">' +
+        accuracy.toFixed(0) +
+        '%</p></div>' +
+        '</div>' +
+        '<p class="summary-detail">You matched all 6 symbols to their names.</p>' +
+        '<button type="button" class="primary" id="btn-again">Play again</button>' +
+        '</div>';
+      document.getElementById('btn-again').addEventListener('click', resetGame);
+      return;
+    }
+
+    var symHtml = state.symbols
+      .map(function (s) {
+        return (
+          '<button type="button" class="' +
+          tileClass('symbol', s.id) +
+          '" data-sym="' +
+          s.id +
+          '"' +
+          (state.matched[s.id] ? ' disabled' : '') +
+          '>' +
+          s.label +
+          '</button>'
+        );
+      })
+      .join('');
+
+    var nameHtml = state.names
+      .map(function (n) {
+        return (
+          '<button type="button" class="' +
+          tileClass('name', n.id) +
+          '" data-name="' +
+          n.id +
+          '"' +
+          (state.matched[n.id] ? ' disabled' : '') +
+          '>' +
+          n.label +
+          '</button>'
+        );
+      })
+      .join('');
+
+    var fbClass = 'idle';
+    var fbHtml = 'Select a symbol, then its element name';
+    if (state.feedback === 'correct') {
+      fbClass = 'correct';
+      fbHtml =
+        '<i class="ti ti-check" aria-hidden="true"></i><span>Correct match</span>';
+    } else if (state.feedback === 'incorrect') {
+      fbClass = 'incorrect';
+      fbHtml =
+        '<i class="ti ti-x" aria-hidden="true"></i><span>Not quite — try again</span>';
+    }
+
+    main.innerHTML =
+      '<p class="instruction">Match each element symbol to its name</p>' +
+      '<div class="board">' +
+      '<div><p class="col-title">Symbol</p><div class="tiles" id="sym-col">' +
+      symHtml +
+      '</div></div>' +
+      '<div><p class="col-title">Name</p><div class="tiles" id="name-col">' +
+      nameHtml +
+      '</div></div>' +
+      '</div>' +
+      '<div class="feedback ' +
+      fbClass +
+      '" role="status" aria-live="polite">' +
+      fbHtml +
+      '</div>';
+
+    main.querySelectorAll('[data-sym]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        selectSymbol(btn.getAttribute('data-sym'));
+      });
+    });
+    main.querySelectorAll('[data-name]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        selectName(btn.getAttribute('data-name'));
+      });
+    });
+  }
+
+  resetGame();
+})();
+  </script>

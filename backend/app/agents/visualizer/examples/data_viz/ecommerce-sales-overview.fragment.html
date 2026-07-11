@@ -1,0 +1,498 @@
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+    
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    .dashboard {
+      max-width: 840px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .metric {
+      background: var(--surface-1);
+      border-radius: var(--radius);
+      padding: 1rem;
+    }
+
+    .metric p { margin: 0; }
+
+    .metric .label {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .metric .value {
+      font-size: 24px;
+      font-weight: 500;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      word-break: break-all;
+    }
+
+    .metric .sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .charts-row {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 16px;
+    }
+
+    .panel {
+      background: var(--surface-1);
+      border-radius: 12px;
+      border: 0.5px solid var(--border);
+      padding: 1rem 1.25rem;
+      min-width: 0;
+    }
+
+    .panel-title {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-primary);
+      margin: 0 0 2px;
+    }
+
+    .panel-sub {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin: 0 0 0.75rem;
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 260px;
+    }
+
+    .chart-wrap.donut {
+      height: 240px;
+    }
+
+    .footnote {
+      grid-column: 1 / -1;
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 640px) {
+      .dashboard {
+        grid-template-columns: 1fr;
+      }
+      .charts-row {
+        grid-template-columns: 1fr;
+      }
+    }
+</style>
+
+<div class="dashboard">
+    <h2 class="sr-only">E-commerce sales overview with total revenue, order count, average order value, a 30-day daily revenue line chart, and a donut chart of sales by product category.</h2>
+
+    <div class="metric">
+      <p class="label">Total revenue</p>
+      <p class="value" id="m-revenue">—</p>
+      <p class="sub">Last 30 days</p>
+    </div>
+    <div class="metric">
+      <p class="label">Orders</p>
+      <p class="value" id="m-orders">—</p>
+      <p class="sub" id="m-orders-sub">—</p>
+    </div>
+    <div class="metric">
+      <p class="label">Average order value</p>
+      <p class="value" id="m-aov">—</p>
+      <p class="sub">Revenue ÷ orders</p>
+    </div>
+
+    <div class="charts-row">
+      <div class="panel">
+        <p class="panel-title">Daily revenue</p>
+        <p class="panel-sub">USD · last 30 days</p>
+        <div class="legend" aria-hidden="true">
+          <div class="legend-item"><span class="swatch" id="swatch-rev"></span><span>Revenue</span></div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="rev-chart" role="img" aria-label="Line chart of daily revenue over the last 30 days.">Daily revenue chart</canvas>
+        </div>
+      </div>
+
+      <div class="panel">
+        <p class="panel-title">Sales by category</p>
+        <p class="panel-sub">Share of revenue · 30 days</p>
+        <div class="legend" id="cat-legend" aria-hidden="true"></div>
+        <div class="chart-wrap donut">
+          <canvas id="cat-chart" role="img" aria-label="Donut chart of sales revenue broken down by product category.">Category sales donut</canvas>
+        </div>
+      </div>
+    </div>
+
+    <p class="footnote">Synthetic store data for demo purposes · amounts in USD</p>
+  </div>
+
+  <script>
+(function () {
+  // Shared color mapping (canvas palette §9.3, fixed order)
+  const PALETTE = {
+    light: ['#2a78d6', '#1baf7a', '#eda100', '#4a3aa7', '#e34948'],
+    dark: ['#3987e5', '#199e70', '#c98500', '#9085e9', '#e66767']
+  };
+
+  const CATEGORIES = [
+    { name: 'Electronics', share: 0.32 },
+    { name: 'Apparel', share: 0.24 },
+    { name: 'Home', share: 0.18 },
+    { name: 'Beauty', share: 0.15 },
+    { name: 'Sports', share: 0.11 }
+  ];
+
+  function isDark() {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+
+  function seriesColors() {
+    return isDark() ? PALETTE.dark : PALETTE.light;
+  }
+
+  function uiColors() {
+    if (isDark()) {
+      return {
+        revenue: '#3987e5',
+        grid: 'rgba(128,128,128,0.22)',
+        text: '#a8a8a2',
+        tooltipBg: '#1e1e1c',
+        tooltipText: '#f0efec',
+        donutCutout: '62%'
+      };
+    }
+    return {
+      revenue: '#2a78d6',
+      grid: 'rgba(128,128,128,0.15)',
+      text: '#6b6b66',
+      tooltipBg: '#ffffff',
+      tooltipText: '#1e1e1c',
+      donutCutout: '62%'
+    };
+  }
+
+  // Synthetic 30-day revenue series (deterministic pseudo-random)
+  function buildDailyRevenue() {
+    var labels = [];
+    var values = [];
+    var orders = [];
+    var seed = 42;
+    function rnd() {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    }
+    for (var d = 1; d <= 30; d++) {
+      labels.push(String(d));
+      // Base ~$4.2k with weekly seasonality (weekends higher) + noise
+      var dayOfWeek = d % 7;
+      var weekendBoost = (dayOfWeek === 0 || dayOfWeek === 6) ? 1.22 : 1;
+      var trend = 1 + d * 0.008;
+      var noise = 0.88 + rnd() * 0.28;
+      var rev = 4200 * weekendBoost * trend * noise;
+      values.push(Math.round(rev));
+      // Orders roughly proportional with AOV ~ $68–$95
+      var aov = 68 + rnd() * 27;
+      orders.push(Math.max(20, Math.round(rev / aov)));
+    }
+    return { labels: labels, revenue: values, orders: orders };
+  }
+
+  var DAILY = buildDailyRevenue();
+
+  function sum(arr) {
+    var s = 0;
+    for (var i = 0; i < arr.length; i++) s += arr[i];
+    return s;
+  }
+
+  var totalRevenue = sum(DAILY.revenue);
+  var totalOrders = sum(DAILY.orders);
+  var aov = totalRevenue / totalOrders;
+
+  var categoryRevenue = CATEGORIES.map(function (c) {
+    return {
+      name: c.name,
+      value: Math.round(totalRevenue * c.share)
+    };
+  });
+  // Fix rounding so shares sum to total
+  var catSum = sum(categoryRevenue.map(function (c) { return c.value; }));
+  categoryRevenue[0].value += totalRevenue - catSum;
+
+  function formatMoney(v) {
+    if (v == null || !Number.isFinite(v)) return '—';
+    if (Math.abs(v) >= 1000) {
+      return '$' + Math.round(v).toLocaleString('en-US');
+    }
+    return '$' + v.toFixed(2);
+  }
+
+  function formatMoneyShort(v) {
+    if (v == null || !Number.isFinite(v)) return '—';
+    if (v >= 1000) return '$' + (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 'k';
+    return '$' + Math.round(v);
+  }
+
+  function formatInt(v) {
+    if (v == null || !Number.isFinite(v)) return '—';
+    return Math.round(v).toLocaleString('en-US');
+  }
+
+  function formatPct(v) {
+    return (v * 100).toFixed(0) + '%';
+  }
+
+  function tooltipDefaults(c) {
+    return {
+      backgroundColor: c.tooltipBg,
+      titleColor: c.tooltipText,
+      bodyColor: c.tooltipText,
+      borderColor: isDark() ? '#3f3f3c' : '#e3e3df',
+      borderWidth: 0.5,
+      padding: 8,
+      cornerRadius: 6,
+      displayColors: false
+    };
+  }
+
+  var revChart = null;
+  var catChart = null;
+
+  function renderMetrics() {
+    document.getElementById('m-revenue').textContent = formatMoney(totalRevenue);
+    document.getElementById('m-orders').textContent = formatInt(totalOrders);
+    document.getElementById('m-orders-sub').textContent =
+      formatInt(Math.round(totalOrders / 30)) + ' avg per day';
+    document.getElementById('m-aov').textContent = formatMoney(aov);
+  }
+
+  function buildCatLegend() {
+    var colors = seriesColors();
+    var el = document.getElementById('cat-legend');
+    el.innerHTML = '';
+    categoryRevenue.forEach(function (c, i) {
+      var pct = c.value / totalRevenue;
+      var item = document.createElement('div');
+      item.className = 'legend-item';
+      item.innerHTML =
+        '<span class="swatch" style="background:' + colors[i] + '"></span>' +
+        '<span>' + c.name + ' · ' + formatPct(pct) + '</span>';
+      el.appendChild(item);
+    });
+  }
+
+  function renderRevChart() {
+    var c = uiColors();
+    document.getElementById('swatch-rev').style.background = c.revenue;
+    var canvas = document.getElementById('rev-chart');
+
+    if (revChart) {
+      revChart.data.datasets[0].borderColor = c.revenue;
+      revChart.data.datasets[0].backgroundColor = c.revenue;
+      revChart.options.scales.x.ticks.color = c.text;
+      revChart.options.scales.y.ticks.color = c.text;
+      revChart.options.scales.y.grid.color = c.grid;
+      revChart.options.plugins.tooltip = Object.assign({}, tooltipDefaults(c), {
+        callbacks: {
+          title: function (items) {
+            return 'Day ' + items[0].label;
+          },
+          label: function (item) {
+            return ' ' + formatMoney(item.parsed.y);
+          }
+        }
+      });
+      revChart.update('none');
+      return;
+    }
+
+    revChart = new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels: DAILY.labels,
+        datasets: [{
+          label: 'Revenue',
+          data: DAILY.revenue,
+          borderColor: c.revenue,
+          backgroundColor: c.revenue,
+          borderWidth: 2,
+          tension: 0.3,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          pointBackgroundColor: c.revenue
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: Object.assign({}, tooltipDefaults(c), {
+            callbacks: {
+              title: function (items) {
+                return 'Day ' + items[0].label;
+              },
+              label: function (item) {
+                return ' ' + formatMoney(item.parsed.y);
+              }
+            }
+          })
+        },
+        scales: {
+          x: {
+            ticks: {
+              color: c.text,
+              font: { size: 11 },
+              maxTicksLimit: 10,
+              callback: function (val, i) {
+                var label = this.getLabelForValue(val);
+                // Show every ~5th day
+                var n = parseInt(label, 10);
+                return n === 1 || n % 5 === 0 || n === 30 ? label : '';
+              }
+            },
+            grid: { display: false },
+            border: { color: c.grid },
+            title: {
+              display: true,
+              text: 'Day of month',
+              color: c.text,
+              font: { size: 11, weight: '400' }
+            }
+          },
+          y: {
+            beginAtZero: true,
+            ticks: {
+              color: c.text,
+              font: { size: 11 },
+              maxTicksLimit: 5,
+              callback: function (v) { return formatMoneyShort(v); }
+            },
+            grid: { color: c.grid, drawTicks: false },
+            border: { color: c.grid }
+          }
+        }
+      }
+    });
+  }
+
+  function renderCatChart() {
+    var c = uiColors();
+    var colors = seriesColors();
+    buildCatLegend();
+    var canvas = document.getElementById('cat-chart');
+
+    if (catChart) {
+      catChart.data.datasets[0].backgroundColor = colors;
+      catChart.options.plugins.tooltip = Object.assign({}, tooltipDefaults(c), {
+        callbacks: {
+          label: function (item) {
+            var v = item.parsed;
+            var pct = v / totalRevenue;
+            return ' ' + formatMoney(v) + ' · ' + formatPct(pct);
+          }
+        }
+      });
+      catChart.update('none');
+      return;
+    }
+
+    catChart = new Chart(canvas, {
+      type: 'doughnut',
+      data: {
+        labels: categoryRevenue.map(function (x) { return x.name; }),
+        datasets: [{
+          data: categoryRevenue.map(function (x) { return x.value; }),
+          backgroundColor: colors,
+          borderColor: isDark() ? '#2a2a28' : '#f5f5f3',
+          borderWidth: 2,
+          hoverOffset: 4
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '62%',
+        plugins: {
+          legend: { display: false },
+          tooltip: Object.assign({}, tooltipDefaults(c), {
+            callbacks: {
+              label: function (item) {
+                var v = item.parsed;
+                var pct = v / totalRevenue;
+                return ' ' + formatMoney(v) + ' · ' + formatPct(pct);
+              }
+            }
+          })
+        }
+      }
+    });
+  }
+
+  function render() {
+    if (typeof Chart === 'undefined') return;
+    renderMetrics();
+    renderRevChart();
+    renderCatChart();
+  }
+
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+    if (revChart) { revChart.destroy(); revChart = null; }
+    if (catChart) { catChart.destroy(); catChart = null; }
+    render();
+  });
+
+  function boot() {
+    if (typeof Chart === 'undefined') {
+      setTimeout(boot, 50);
+      return;
+    }
+    render();
+  }
+  boot();
+})();
+  </script>
