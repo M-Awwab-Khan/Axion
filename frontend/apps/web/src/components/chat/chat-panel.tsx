@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { Check, ChevronDown, GripHorizontal, MessageSquarePlus, Plus, Sparkles, X } from "lucide-react";
+import { Check, ChevronDown,  GripVertical, MessageSquarePlus, Plus, Sparkles, X } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -125,7 +125,7 @@ export default function ChatPanel({
       style={frame ? { left: frame.x, top: frame.y, right: "auto", bottom: "auto", width: frame.width, height: frame.height } : undefined}
     >
       <div className="flex cursor-default items-center gap-2 border-b-2 border-[#25211b] bg-white px-4 py-3">
-        <GripHorizontal onPointerDown={beginMove} className="size-4 cursor-grab text-[#7a6b5c] active:cursor-grabbing" />
+        <GripVertical onPointerDown={beginMove} className="size-4 cursor-grab text-[#7a6b5c] active:cursor-grabbing" />
         <Sparkles className="size-5 text-[#7c5cff]" />
         <span className="font-[var(--font-baloo)] text-xl font-black tracking-tight">
           Ask Axion

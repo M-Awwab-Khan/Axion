@@ -28,3 +28,6 @@ class Canvas(Base):
     blocks = relationship(
         "Block", back_populates="canvas", cascade="all, delete-orphan", passive_deletes=True
     )
+    chat_sessions = relationship(
+        "ChatSession", back_populates="canvas", cascade="all, delete-orphan", passive_deletes=True
+    )

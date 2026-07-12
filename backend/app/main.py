@@ -8,6 +8,7 @@ from fastapi.responses import RedirectResponse
 from routers import (
     agent_router,
     canvas_router,
+    chat_router,
     item_router,
     upload_router,
     video_jobs_router,
@@ -35,6 +36,7 @@ logger.info("Database tables created.")
 
 app.include_router(item_router)
 app.include_router(canvas_router)
+app.include_router(chat_router)
 app.include_router(upload_router)
 app.include_router(agent_router)
 app.include_router(video_jobs_router)

@@ -20,6 +20,7 @@ import {
 } from "@/lib/block-to-shape";
 import { loadBlocks } from "@/lib/canvas-store";
 import { createBlock } from "@/lib/canvas-store";
+import { createChatMessage, createChatSession, listChatMessages, listChatSessions, patchChatSession } from "@/lib/api/chat";
 import { registerShapePersist, saveAll } from "@/lib/shape-persist";
 import type { AgentTodoItem } from "@/types/agent";
 
@@ -48,6 +49,7 @@ export default function CanvasWorkspace({ canvasId }: Props) {
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [agentTodos, setAgentTodos] = useState<AgentTodoItem[]>([]);
   const [agentStatus, setAgentStatus] = useState<string | null>(null);
+  const [sessionsLoaded, setSessionsLoaded] = useState(false);
   const loadedRef = useRef(false);
 
   const attachments = useSelectionAttachments(editor);
@@ -57,6 +59,15 @@ export default function CanvasWorkspace({ canvasId }: Props) {
   const updateSession = useCallback((id: string, update: (session: ChatSession) => ChatSession) => {
     setSessions((current) => current.map((session) => session.id === id ? update(session) : session));
   }, []);
+
+  useEffect(() => {
+    void (async () => {
+      const stored = await listChatSessions(canvasId);
+      if (!stored.length) { setSessionsLoaded(true); return; }
+      const mapped = await Promise.all(stored.map(async (session) => ({ id: session.id, title: session.title, localFiles: [], updatedAt: new Date(session.updated_at).getTime(), messages: (await listChatMessages(session.id)).map((message) => ({ id: message.id, role: message.role, content: message.content, followUps: message.follow_ups })) })));
+      setSessions(mapped); setActiveSessionId(mapped[0].id); setSessionsLoaded(true);
+    })().catch((error) => console.error("Failed to load chat sessions", error));
+  }, [canvasId]);
 
   const handleEditorReady = useCallback(
     async (ed: Editor) => {
@@ -143,13 +154,23 @@ export default function CanvasWorkspace({ canvasId }: Props) {
       .slice(-HISTORY_WINDOW)
       .map((m) => ({ role: m.role, text: m.content }));
 
-    const sessionId = activeSessionId;
-    updateSession(sessionId, (session) => ({ ...session, title: session.title === "New chat" ? text.slice(0, 42) : session.title, updatedAt: Date.now(), messages: [...session.messages, { id: crypto.randomUUID(), role: "user", content: text }] }));
+    let sessionId = activeSessionId;
+    if (!sessionsLoaded || activeSession?.messages.length === 1 && activeSession.title === "New chat") {
+      const stored = await createChatSession(canvasId);
+      sessionId = stored.id;
+      setActiveSessionId(sessionId);
+      setSessions((current) => current.map((session) => session.id === activeSessionId ? { ...session, id: sessionId } : session));
+    }
+    const title = activeSession?.title === "New chat" ? text.slice(0, 42) : activeSession?.title ?? "New chat";
+    updateSession(sessionId, (session) => ({ ...session, title, updatedAt: Date.now(), messages: [...session.messages, { id: crypto.randomUUID(), role: "user", content: text }] }));
+    void createChatMessage(sessionId, { role: "user", content: text });
+    if (title !== "New chat") void patchChatSession(sessionId, title);
     setInput("");
 
     await sendPrompt(text, history, agentTodos, {
       onAssistantMessage: (assistantText, followUps) => {
         updateSession(sessionId, (session) => ({ ...session, updatedAt: Date.now(), messages: [...session.messages, { id: crypto.randomUUID(), role: "assistant", content: assistantText, followUps }] }));
+        void createChatMessage(sessionId, { role: "assistant", content: assistantText, follow_ups: followUps });
       },
       onTodo: (todo) => {
         setAgentTodos((prev) => {
