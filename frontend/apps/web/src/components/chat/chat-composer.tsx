@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
   Paperclip,
@@ -8,8 +8,10 @@ import {
   GraduationCap,
   Flame,
   Pencil,
+  Mic,
+  X,
 } from "lucide-react";
-import type { CanvasAttachment } from "@/components/canvas/types";
+import type { CanvasAttachment, LocalChatFile } from "@/components/canvas/types";
 
 type Props = {
   value: string;
@@ -17,13 +19,9 @@ type Props = {
   onSend: () => void;
   sending: boolean;
   attachments: CanvasAttachment[];
+  localFiles: LocalChatFile[];
+  onLocalFilesChange: (files: LocalChatFile[]) => void;
 };
-
-const SUGGESTIONS = [
-  "Explain what I just drew",
-  "Turn this into a step-by-step proof",
-  "Make a visual summary",
-];
 
 export default function ChatComposer({
   value,
@@ -31,8 +29,12 @@ export default function ChatComposer({
   onSend,
   sending,
   attachments,
+  localFiles,
+  onLocalFilesChange,
 }: Props) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [listening, setListening] = useState(false);
 
   // Auto-grow the textarea up to a max height.
   useEffect(() => {
@@ -44,24 +46,21 @@ export default function ChatComposer({
 
   const hasAttachments = attachments.length > 0;
   const disabled = (!value.trim() && !hasAttachments) || sending;
+  const addFiles = (files: FileList | File[]) => onLocalFilesChange([...localFiles, ...Array.from(files).map((file) => ({ id: crypto.randomUUID(), name: file.name, type: file.type || "file", size: file.size }))]);
+  const startVoice = () => {
+    const Recognition = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
+    if (!Recognition) return;
+    const recognition = new Recognition();
+    recognition.onstart = () => setListening(true);
+    recognition.onend = () => setListening(false);
+    recognition.onresult = (event: any) => onChange(`${value}${value ? " " : ""}${event.results[0][0].transcript}`);
+    recognition.start();
+  };
 
   return (
-    <div className="border-t-2 border-[#25211b] bg-white/70 p-3">
-      {SUGGESTIONS.length > 0 && (
-        <div className="mb-2 flex flex-wrap gap-2">
-          {SUGGESTIONS.map((s) => (
-            <button
-              key={s}
-              onClick={() => onChange(s)}
-              className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-[#25211b] shadow-[0_3px_0_#25211b] ring-2 ring-[#25211b] transition hover:-translate-y-0.5"
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-      )}
-
+    <div className="border-t-2 border-[#25211b] bg-white/70 p-3" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); addFiles(event.dataTransfer.files); }}>
       <div className="flex flex-col gap-2 rounded-2xl border-2 border-[#25211b] bg-[#fff7df] p-2 shadow-[0_4px_0_#25211b]">
+        {localFiles.length ? <div className="flex flex-wrap gap-1.5">{localFiles.map((file) => <span key={file.id} className="inline-flex items-center gap-1 rounded-md bg-[#ffc4df] px-2 py-1 text-xs font-bold"><FileText className="size-3" />{file.name} <button onClick={() => onLocalFilesChange(localFiles.filter((item) => item.id !== file.id))}><X className="size-3" /></button></span>)}</div> : null}
         {/* Render selection context/sources inside the chatbox */}
         {attachments.length > 0 && (
           <div className="flex flex-wrap gap-1.5 border-b border-[#25211b]/10 pb-2 mb-1 px-1">
@@ -91,14 +90,16 @@ export default function ChatComposer({
           </div>
         )}
 
-        <div className="flex items-end gap-2">
+        <div className="flex items-center gap-2">
           <button
-            className="mb-1 ml-1 shrink-0 text-[#7a6b5c] hover:text-[#7c5cff]"
+            onClick={() => fileInputRef.current?.click()}
+            className="grid size-9 shrink-0 place-items-center rounded-xl text-[#7a6b5c] hover:bg-white hover:text-[#7c5cff]"
             aria-label="Attach file"
             title="Drop files onto the canvas to attach them"
           >
             <Paperclip className="size-5" />
           </button>
+          <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(event) => event.target.files && addFiles(event.target.files)} />
           <textarea
             ref={textareaRef}
             value={value}
@@ -111,12 +112,13 @@ export default function ChatComposer({
             }}
             rows={1}
             placeholder="Ask about your canvas..."
-            className="max-h-40 flex-1 resize-none bg-transparent py-1.5 font-[var(--font-nunito)] text-sm font-semibold text-[#25211b] outline-none placeholder:text-[#7a6b5c]"
+            className="max-h-40 flex-1 resize-none bg-transparent py-2 font-[var(--font-nunito)] text-sm font-semibold text-[#25211b] outline-none placeholder:text-[#7a6b5c]"
           />
+          <button onClick={startVoice} className={`grid size-9 shrink-0 place-items-center rounded-xl ${listening ? "bg-[#e9e2ff] text-[#7c5cff]" : "text-[#7a6b5c] hover:bg-white hover:text-[#7c5cff]"}`} aria-label="Dictate message" title="Dictate message"><Mic className="size-5" /></button>
           <button
             onClick={onSend}
             disabled={disabled}
-            className="mb-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-[#7c5cff] text-white shadow-[0_3px_0_#25211b] transition hover:-translate-y-0.5 hover:bg-[#674bf2] disabled:opacity-40"
+            className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#7c5cff] text-white shadow-[0_3px_0_#25211b] transition hover:-translate-y-0.5 hover:bg-[#674bf2] disabled:opacity-40"
             aria-label="Send message"
           >
             <ArrowUp className="size-4" />

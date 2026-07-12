@@ -85,6 +85,7 @@ export type DeleteShapeAction = {
 export type MessageAction = {
   action: "message";
   text: string;
+  follow_ups?: string[];
 };
 
 // ── Batch actions (operate on multiple shapes at once) ──────────────────────

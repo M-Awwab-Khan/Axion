@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import Link from "next/link";
-import { ArrowLeft, PanelRightClose, PanelRightOpen, Save } from "lucide-react";
+import { ArrowLeft, MessageCircle, Save } from "lucide-react";
 import type { Editor, TLShapeId } from "tldraw";
 
 import CanvasToolbar from "@/components/canvas/canvas-toolbar";
 import TldrawCanvas from "@/components/canvas/tldraw-canvas";
-import type { ChatMessage } from "@/components/canvas/types";
+import type { ChatMessage, ChatSession, LocalChatFile } from "@/components/canvas/types";
 import ChatPanel from "@/components/chat/chat-panel";
 import { useCanvasAgent } from "@/hooks/useCanvasAgent";
 import { useSelectionAttachments } from "@/hooks/useSelectionAttachments";
@@ -19,6 +19,7 @@ import {
   extractBlockAsset,
 } from "@/lib/block-to-shape";
 import { loadBlocks } from "@/lib/canvas-store";
+import { createBlock } from "@/lib/canvas-store";
 import { registerShapePersist, saveAll } from "@/lib/shape-persist";
 import type { AgentTodoItem } from "@/types/agent";
 
@@ -32,12 +33,17 @@ const WELCOME: ChatMessage = {
 /** How many prior turns to send as follow-up context (e.g. "make them bigger"). */
 const HISTORY_WINDOW = 10;
 
+function newSession(): ChatSession {
+  return { id: crypto.randomUUID(), title: "New chat", messages: [WELCOME], localFiles: [], updatedAt: Date.now() };
+}
+
 type Props = { canvasId: string };
 
 export default function CanvasWorkspace({ canvasId }: Props) {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [chatOpen, setChatOpen] = useState(true);
-  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME]);
+  const [sessions, setSessions] = useState<ChatSession[]>(() => [newSession()]);
+  const [activeSessionId, setActiveSessionId] = useState(() => sessions[0]?.id ?? "");
   const [input, setInput] = useState("");
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [agentTodos, setAgentTodos] = useState<AgentTodoItem[]>([]);
@@ -46,6 +52,11 @@ export default function CanvasWorkspace({ canvasId }: Props) {
 
   const attachments = useSelectionAttachments(editor);
   const { sendPrompt, sending, lastError } = useCanvasAgent(editor, canvasId);
+  const activeSession = sessions.find((session) => session.id === activeSessionId) ?? sessions[0];
+  const messages = activeSession?.messages ?? [];
+  const updateSession = useCallback((id: string, update: (session: ChatSession) => ChatSession) => {
+    setSessions((current) => current.map((session) => session.id === id ? update(session) : session));
+  }, []);
 
   const handleEditorReady = useCallback(
     async (ed: Editor) => {
@@ -99,11 +110,8 @@ export default function CanvasWorkspace({ canvasId }: Props) {
 
   useEffect(() => {
     if (!lastError) return;
-    setMessages((prev) => [
-      ...prev,
-      { id: `err-${Date.now()}`, role: "assistant", content: `⚠️ ${lastError}` },
-    ]);
-  }, [lastError]);
+    updateSession(activeSessionId, (session) => ({ ...session, messages: [...session.messages, { id: `err-${Date.now()}`, role: "assistant", content: `⚠️ ${lastError}` }] }));
+  }, [lastError, activeSessionId, updateSession]);
 
   useEffect(() => {
     if (!editor) return;
@@ -126,8 +134,8 @@ export default function CanvasWorkspace({ canvasId }: Props) {
   const activeTodo = agentTodos.find((todo) => todo.status === "in-progress");
   const loadingText = activeTodo?.text ?? agentStatus ?? null;
 
-  const sendMessage = useCallback(async () => {
-    const text = input.trim();
+  const sendMessage = useCallback(async (nextMessage?: string) => {
+    const text = (nextMessage ?? input).trim();
     if (!text || sending) return;
 
     const history = messages
@@ -135,15 +143,13 @@ export default function CanvasWorkspace({ canvasId }: Props) {
       .slice(-HISTORY_WINDOW)
       .map((m) => ({ role: m.role, text: m.content }));
 
-    setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: "user", content: text }]);
+    const sessionId = activeSessionId;
+    updateSession(sessionId, (session) => ({ ...session, title: session.title === "New chat" ? text.slice(0, 42) : session.title, updatedAt: Date.now(), messages: [...session.messages, { id: crypto.randomUUID(), role: "user", content: text }] }));
     setInput("");
 
     await sendPrompt(text, history, agentTodos, {
-      onAssistantMessage: (assistantText) => {
-        setMessages((prev) => [
-          ...prev,
-          { id: crypto.randomUUID(), role: "assistant", content: assistantText },
-        ]);
+      onAssistantMessage: (assistantText, followUps) => {
+        updateSession(sessionId, (session) => ({ ...session, updatedAt: Date.now(), messages: [...session.messages, { id: crypto.randomUUID(), role: "assistant", content: assistantText, followUps }] }));
       },
       onTodo: (todo) => {
         setAgentTodos((prev) => {
@@ -156,7 +162,14 @@ export default function CanvasWorkspace({ canvasId }: Props) {
       },
       onStatus: setAgentStatus,
     });
-  }, [input, sending, messages, sendPrompt, agentTodos]);
+  }, [input, sending, messages, sendPrompt, agentTodos, activeSessionId, updateSession]);
+
+  const exportMessage = useCallback(async (message: ChatMessage) => {
+    if (!editor || message.role !== "assistant") return;
+    const bounds = editor.getViewportPageBounds();
+    const block = await createBlock(canvasId, { type: "text", source: "ai_generated", content: { type: "text", text: message.content }, position: { x: bounds.x + bounds.w / 2 - 180, y: bounds.y + bounds.h / 2 - 120 }, size: { width: 360, height: 240 } });
+    editor.createShape(blockToShape(block));
+  }, [canvasId, editor]);
 
   return (
     <div className="flex h-svh w-screen overflow-hidden bg-[#fff7df]">
@@ -187,30 +200,35 @@ export default function CanvasWorkspace({ canvasId }: Props) {
         {/* Bottom-right: chat toggle — HelpMenu is nulled in tldraw so this corner is free */}
         <button
           onClick={() => setChatOpen((v) => !v)}
-          className="absolute bottom-4 right-4 z-50 grid size-10 place-items-center rounded-full bg-white/90 text-[#25211b] shadow-[0_4px_0_#25211b] ring-2 ring-[#25211b] transition hover:-translate-y-0.5"
+          className="absolute bottom-4 right-4 z-50 flex h-11 items-center gap-2 rounded-full bg-white px-4 text-sm font-bold text-[#25211b] shadow-[0_4px_0_#25211b] ring-2 ring-[#25211b] transition hover:-translate-y-0.5"
           aria-label={chatOpen ? "Close chat" : "Open chat"}
         >
-          {chatOpen ? (
-            <PanelRightClose className="size-5" />
-          ) : (
-            <PanelRightOpen className="size-5" />
-          )}
+          <MessageCircle className="size-5" />
+          {!chatOpen && "Ask Axion"}
         </button>
+        <AnimatePresence mode="popLayout">
+          {chatOpen && (
+            <ChatPanel
+              messages={messages}
+              input={input}
+              sending={sending}
+              attachments={attachments}
+              onInputChange={setInput}
+              onSend={sendMessage}
+              onFollowUp={sendMessage}
+              loadingText={loadingText}
+              sessions={sessions}
+              activeSessionId={activeSessionId}
+              localFiles={activeSession?.localFiles ?? []}
+              onSwitchSession={setActiveSessionId}
+              onNewSession={() => { const session = newSession(); setSessions((current) => [...current, session]); setActiveSessionId(session.id); }}
+              onLocalFilesChange={(files: LocalChatFile[]) => updateSession(activeSessionId, (session) => ({ ...session, localFiles: files }))}
+              onExportMessage={exportMessage}
+              onClose={() => setChatOpen(false)}
+            />
+          )}
+        </AnimatePresence>
       </div>
-
-      <AnimatePresence mode="popLayout">
-        {chatOpen && (
-          <ChatPanel
-            messages={messages}
-            input={input}
-            sending={sending}
-            attachments={attachments}
-            onInputChange={setInput}
-            onSend={sendMessage}
-            loadingText={loadingText}
-          />
-        )}
-      </AnimatePresence>
     </div>
   );
 }

@@ -22,7 +22,7 @@ const MAX_REVIEW_ITERATIONS = 5;
 const VIDEO_JOB_POLL_INTERVAL_MS = 2000;
 
 export type CanvasAgentCallbacks = {
-  onAssistantMessage: (text: string) => void;
+  onAssistantMessage: (text: string, followUps?: string[]) => void;
   onTodo: (todo: AgentTodoItem) => void;
   onStatus: (text: string | null) => void;
 };
@@ -173,7 +173,7 @@ export function useCanvasAgent(editor: Editor | null, canvasId: string): UseCanv
             const agentAction: AgentAction = action.data;
 
             if (agentAction.action === "message") {
-              callbacks.onAssistantMessage(agentAction.text);
+              callbacks.onAssistantMessage(agentAction.text, agentAction.follow_ups);
               continue;
             }
 

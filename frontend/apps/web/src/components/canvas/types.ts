@@ -9,6 +9,22 @@ export type ChatMessage = {
   id: string;
   role: ChatRole;
   content: string;
+  followUps?: string[];
+};
+
+export type LocalChatFile = {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+};
+
+export type ChatSession = {
+  id: string;
+  title: string;
+  messages: ChatMessage[];
+  localFiles: LocalChatFile[];
+  updatedAt: number;
 };
 
 /**

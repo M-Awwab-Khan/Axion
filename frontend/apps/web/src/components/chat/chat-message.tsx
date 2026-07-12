@@ -1,4 +1,5 @@
 import { motion, useReducedMotion } from "framer-motion";
+import { Copy, CornerDownRight, FilePlus2 } from "lucide-react";
 import rehypeKatex from "rehype-katex";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -62,7 +63,7 @@ function chatMarkdownComponents(isUser: boolean): Components {
   };
 }
 
-export default function ChatMessageView({ message }: { message: ChatMessage }) {
+export default function ChatMessageView({ message, onExport, onFollowUp }: { message: ChatMessage; onExport?: () => void; onFollowUp?: (text: string) => void }) {
   const reduceMotion = useReducedMotion();
   const isUser = message.role === "user";
 
@@ -86,6 +87,15 @@ export default function ChatMessageView({ message }: { message: ChatMessage }) {
         >
           {message.content}
         </ReactMarkdown>
+        {!isUser && (
+          <>
+            <div className="mt-3 flex gap-2 opacity-70 transition hover:opacity-100">
+              <button onClick={() => void navigator.clipboard.writeText(message.content)} className="rounded-md p-1 hover:bg-[#fff7df]" aria-label="Copy response"><Copy className="size-3.5" /></button>
+              <button onClick={onExport} className="rounded-md p-1 hover:bg-[#fff7df]" aria-label="Add response to canvas"><FilePlus2 className="size-3.5" /></button>
+            </div>
+            {message.followUps?.length ? <div className="mt-4 space-y-1 border-t border-[#25211b]/10 pt-3">{message.followUps.map((followUp) => <button key={followUp} onClick={() => onFollowUp?.(followUp)} className="flex w-full items-start gap-2 rounded-lg px-1 py-1 text-left text-sm font-semibold leading-snug text-[#25211b] transition hover:cursor-pointer hover:text-[#7c5cff]"><CornerDownRight className="mt-0.5 size-4 shrink-0" /><span>{followUp}</span></button>)}</div> : null}
+          </>
+        )}
       </div>
     </motion.div>
   );

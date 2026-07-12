@@ -74,6 +74,7 @@ class DeleteShapeAction(BaseModel):
 class MessageAction(BaseModel):
     action: Literal["message"]
     text: str
+    follow_ups: list[str] = Field(default_factory=list, max_length=4)
 
 
 # ── Batch actions (operate on multiple shapes at once) ─────────────────────────
