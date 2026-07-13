@@ -22,7 +22,7 @@ import {
   readFileText,
 } from "@/lib/file-utils";
 import { uploadFileApi } from "@/lib/api/upload";
-import type { DocumentAsset } from "@/lib/api/documents";
+import { uploadDocumentApi, type DocumentAsset } from "@/lib/api/documents";
 import { blockShapeId, blockToShape } from "@/lib/block-to-shape";
 import { toast } from "sonner";
 import DocumentLibraryPanel from "./document-library-panel";
@@ -35,8 +35,6 @@ import type { QuizQuestion } from "@/types/blocks";
 type Props = {
   editor: Editor | null;
   canvasId: string;
-  attachedDocumentIds: string[];
-  onAttachDocuments: (documents: DocumentAsset[]) => void;
 };
 
 function spawn() {
@@ -51,7 +49,7 @@ async function addBlock(editor: Editor, canvasId: string, input: CreateBlockInpu
 
 const DIVIDER = <div className="mx-auto h-px w-7 bg-[#25211b]/15" />;
 
-export default function CanvasToolbar({ editor, canvasId, attachedDocumentIds, onAttachDocuments }: Props) {
+export default function CanvasToolbar({ editor, canvasId }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [flashcardOpen, setFlashcardOpen] = useState(false);
   const [quizOpen, setQuizOpen] = useState(false);
@@ -72,6 +70,23 @@ export default function CanvasToolbar({ editor, canvasId, attachedDocumentIds, o
   };
 
   const handleUpload = () => fileInputRef.current?.click();
+
+  /** Registers a pdf/text/markdown upload in the user-wide document library
+   * too, so document-worker ingestion (parse/chunk/embed/summarize) starts
+   * and it becomes available for /attach and /docs in chat. Best-effort —
+   * failing to register shouldn't undo the canvas block that was already
+   * created. */
+  const registerInDocumentLibrary = async (file: File) => {
+    try {
+      const result = await uploadDocumentApi(file);
+      if (!result.duplicate) {
+        toast.success(`${file.name} added to your document library`);
+      }
+    } catch (err) {
+      console.error("Failed to add to document library", file.name, err);
+      toast.error(`Added ${file.name} to canvas, but failed to add it to your document library`);
+    }
+  };
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!editor || !e.target.files) return;
@@ -94,6 +109,7 @@ export default function CanvasToolbar({ editor, canvasId, attachedDocumentIds, o
           position: p,
           size: { width: 320, height: 160 },
         });
+        void registerInDocumentLibrary(file);
       } else if (kind === "image") {
         const toastId = toast.loading(`Uploading ${file.name}…`);
         try {
@@ -122,6 +138,7 @@ export default function CanvasToolbar({ editor, canvasId, attachedDocumentIds, o
             size: { width: 420, height: 540 },
           });
           toast.success(`Added ${file.name}`, { id: toastId });
+          void registerInDocumentLibrary(file);
         } catch {
           toast.error(`Failed to upload ${file.name}`, { id: toastId });
         }
@@ -160,6 +177,41 @@ export default function CanvasToolbar({ editor, canvasId, attachedDocumentIds, o
       size: { width: 340, height: 280 },
     });
     toast.success("Quiz added");
+  };
+
+  /** Document library panel's "Add to canvas" action — creates a pdf/text
+   * block from a document already in the user's library (i.e. it may have
+   * been uploaded from a different canvas entirely). Reuses the same
+   * original file the library stored, fetched from its Cloudinary URL. */
+  const handleAddDocumentsToCanvas = async (documents: DocumentAsset[]) => {
+    if (!editor) return;
+    for (const doc of documents) {
+      const p = spawn();
+      try {
+        if (doc.mime_type === "application/pdf") {
+          await addBlock(editor, canvasId, {
+            type: "pdf",
+            source: "user",
+            content: { type: "pdf", file_url: doc.storage_url, filename: doc.filename },
+            position: p,
+            size: { width: 420, height: 540 },
+          });
+        } else {
+          const text = await fetch(doc.storage_url).then((res) => res.text());
+          await addBlock(editor, canvasId, {
+            type: "text",
+            source: "user",
+            content: { type: "text", text },
+            position: p,
+            size: { width: 320, height: 160 },
+          });
+        }
+        toast.success(`Added ${doc.filename} to canvas`);
+      } catch (err) {
+        console.error("Failed to add document to canvas", doc.filename, err);
+        toast.error(`Failed to add ${doc.filename} to canvas`);
+      }
+    }
   };
 
   const handleCreateIcon = async (icon: IconCatalogItem) => {
@@ -311,8 +363,7 @@ export default function CanvasToolbar({ editor, canvasId, attachedDocumentIds, o
       {documentLibraryOpen && (
         <DocumentLibraryPanel
           onClose={() => setDocumentLibraryOpen(false)}
-          attachedDocumentIds={attachedDocumentIds}
-          onAttach={onAttachDocuments}
+          onAddToCanvas={(documents) => void handleAddDocumentsToCanvas(documents)}
         />
       )}
     </>

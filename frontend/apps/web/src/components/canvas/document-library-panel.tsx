@@ -15,14 +15,13 @@ import { documentStatusLabel, DocumentStatusIcon } from "@/lib/document-status";
 
 type Props = {
   onClose: () => void;
-  attachedDocumentIds: string[];
-  onAttach: (documents: DocumentAsset[]) => void;
+  onAddToCanvas: (documents: DocumentAsset[]) => void;
 };
 
 const ACCEPTED_DOCUMENT_TYPES = "application/pdf,text/markdown,text/plain,.pdf,.md,.markdown,.txt";
 const POLL_INTERVAL_MS = 3000;
 
-export default function DocumentLibraryPanel({ onClose, attachedDocumentIds, onAttach }: Props) {
+export default function DocumentLibraryPanel({ onClose, onAddToCanvas }: Props) {
   const [documents, setDocuments] = useState<DocumentAsset[] | null>(null);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -64,7 +63,7 @@ export default function DocumentLibraryPanel({ onClose, attachedDocumentIds, onA
   };
 
   const handleDelete = async (doc: DocumentAsset) => {
-    if (!window.confirm(`Delete "${doc.filename}" from your library? This removes it from every chat it's attached to.`)) return;
+    if (!window.confirm(`Delete "${doc.filename}" from your library? This also removes it from any chats currently using it.`)) return;
     try {
       await deleteDocumentApi(doc.id);
       setDocuments((current) => current?.filter((d) => d.id !== doc.id) ?? null);
@@ -88,12 +87,11 @@ export default function DocumentLibraryPanel({ onClose, attachedDocumentIds, onA
     });
   };
 
-  const handleAttachSelected = () => {
+  const handleAddSelectedToCanvas = () => {
     if (!documents) return;
     const docs = documents.filter((doc) => selected.has(doc.id));
     if (!docs.length) return;
-    onAttach(docs);
-    toast.success(docs.length === 1 ? `Attached ${docs[0].filename}` : `Attached ${docs.length} documents`);
+    onAddToCanvas(docs);
     setSelected(new Set());
   };
 
@@ -109,7 +107,7 @@ export default function DocumentLibraryPanel({ onClose, attachedDocumentIds, onA
           <div>
             <h2 className="text-lg font-black text-[#25211b]">Document library</h2>
             <p className="text-xs font-medium text-[#62594b]">
-              Upload once, chat about it from any canvas
+              Your uploaded PDFs, Markdown, and text files
             </p>
           </div>
         </div>
@@ -164,7 +162,6 @@ export default function DocumentLibraryPanel({ onClose, attachedDocumentIds, onA
         <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto pr-1">
           {filtered.map((doc) => {
             const isSelected = selected.has(doc.id);
-            const isAttached = attachedDocumentIds.includes(doc.id);
             return (
               <div
                 key={doc.id}
@@ -183,7 +180,6 @@ export default function DocumentLibraryPanel({ onClose, attachedDocumentIds, onA
                   <div className="flex items-center gap-1 text-xs font-medium text-[#7a6b5c]">
                     <DocumentStatusIcon status={doc.status} className="size-2.5" />
                     {documentStatusLabel(doc.status, doc.error_message)}
-                    {isAttached && <span className="ml-1 rounded-full bg-[#b8f7d4] px-1.5 text-[#25211b]">attached</span>}
                   </div>
                 </div>
                 <button
@@ -201,14 +197,14 @@ export default function DocumentLibraryPanel({ onClose, attachedDocumentIds, onA
 
       <div className="mt-3 flex items-center justify-between border-t border-[#25211b]/10 pt-3">
         <span className="text-xs font-semibold text-[#62594b]">
-          {selected.size ? `${selected.size} selected` : "Select documents to attach"}
+          {selected.size ? `${selected.size} selected` : "Select documents to add to the canvas"}
         </span>
         <button
-          onClick={handleAttachSelected}
+          onClick={handleAddSelectedToCanvas}
           disabled={!selected.size}
           className="rounded-xl bg-[#7c5cff] px-4 py-2 text-sm font-bold text-white shadow-[0_3px_0_#25211b] transition hover:-translate-y-0.5 disabled:opacity-40"
         >
-          Attach to chat
+          Add to canvas
         </button>
       </div>
     </div>

@@ -15,6 +15,7 @@ export type DocumentAsset = {
   filename: string;
   byte_size: number;
   mime_type: string;
+  storage_url: string;
   status: DocumentStatus;
   status_detail: string | null;
   error_message: string | null;

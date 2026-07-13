@@ -14,6 +14,11 @@ class DocumentAssetRead(BaseModel):
     filename: str
     byte_size: int
     mime_type: str
+    # Cloudinary URL of the original upload — same trust model as
+    # PdfBlockContent.file_url on canvas blocks (owner-only, authenticated
+    # read); needed so the frontend can add a library document to the
+    # canvas as a block without re-uploading it.
+    storage_url: str
     status: str
     status_detail: str | None = None
     error_message: str | None = None

@@ -367,12 +367,7 @@ export default function CanvasWorkspace({ canvasId }: Props) {
     <div className="flex h-svh w-screen overflow-hidden bg-[#fff7df]">
       <div className="relative flex-1">
         <TldrawCanvas onEditorReady={handleEditorReady} />
-        <CanvasToolbar
-          editor={editor}
-          canvasId={canvasId}
-          attachedDocumentIds={activeSession?.attachedDocumentIds ?? []}
-          onAttachDocuments={(documents) => void attachExistingDocuments(documents)}
-        />
+        <CanvasToolbar editor={editor} canvasId={canvasId} />
 
         {/* Top-left: back + save */}
         <div className="absolute left-4 top-4 z-50 flex items-center gap-2">
