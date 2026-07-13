@@ -15,6 +15,7 @@ import {
 import { TextShimmer } from "@axion/ui/components/text-shimmer";
 
 import type { CanvasAttachment, ChatMessage, ChatSession, LocalChatFile } from "@/components/canvas/types";
+import type { DocumentAsset } from "@/lib/api/documents";
 import ChatComposer from "./chat-composer";
 import ChatMessageView from "./chat-message";
 
@@ -33,6 +34,7 @@ type Props = {
   onNewSession: () => void;
   onAddFiles: (files: File[]) => void;
   onRemoveFile: (file: LocalChatFile) => void;
+  onAttachExisting: (document: DocumentAsset) => void;
   onExportMessage: (message: ChatMessage) => void;
   onFollowUp: (text: string) => void;
   onClose: () => void;
@@ -49,7 +51,7 @@ export default function ChatPanel({
   onInputChange,
   onSend,
   loadingText,
-  sessions, activeSessionId, localFiles, onSwitchSession, onNewSession, onAddFiles, onRemoveFile, onExportMessage, onFollowUp, onClose,
+  sessions, activeSessionId, localFiles, onSwitchSession, onNewSession, onAddFiles, onRemoveFile, onAttachExisting, onExportMessage, onFollowUp, onClose,
 }: Props) {
   const reduceMotion = useReducedMotion();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -164,6 +166,7 @@ export default function ChatPanel({
         localFiles={localFiles}
         onAddFiles={onAddFiles}
         onRemoveFile={onRemoveFile}
+        onAttachExisting={onAttachExisting}
       />
       {(["n", "ne", "e", "se", "s", "sw", "w", "nw"] as ResizeEdge[]).map((edge) => (
         <div

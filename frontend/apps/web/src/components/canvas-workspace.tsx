@@ -28,6 +28,7 @@ import {
   isTerminalDocumentStatus,
   listAttachedDocumentsApi,
   uploadDocumentApi,
+  type DocumentAsset,
 } from "@/lib/api/documents";
 import { registerShapePersist, saveAll } from "@/lib/shape-persist";
 import type { AgentTodoItem } from "@/types/agent";
@@ -296,6 +297,50 @@ export default function CanvasWorkspace({ canvasId }: Props) {
     }
   }, [ensureSessionId, updateSession, pollDocumentStatus]);
 
+  /** Attaches already-processed library documents (from the document library
+   * panel or the /attach slash command) — distinct from handleAddFiles,
+   * which uploads brand-new bytes. Adds a matching localFiles entry for
+   * each so they show up in the composer's chip row and /docs the same way
+   * freshly-uploaded documents do. */
+  const attachExistingDocuments = useCallback(async (documents: DocumentAsset[]) => {
+    const sessionId = await ensureSessionId();
+    const currentSession = sessions.find((session) => session.id === sessionId) ?? activeSession;
+    const alreadyAttached = new Set(
+      (currentSession?.localFiles ?? []).map((file) => file.documentId).filter(Boolean),
+    );
+    const toAdd = documents.filter((doc) => !alreadyAttached.has(doc.id));
+    if (!toAdd.length) return;
+
+    const withFileIds = toAdd.map((doc) => ({ ...doc, _fileId: crypto.randomUUID() }));
+    updateSession(sessionId, (session) => ({
+      ...session,
+      localFiles: [
+        ...session.localFiles,
+        ...withFileIds.map((doc) => ({
+          id: doc._fileId,
+          name: doc.filename,
+          type: doc.mime_type,
+          size: doc.byte_size,
+          documentId: doc.id,
+          status: doc.status,
+          statusDetail: doc.status_detail,
+          errorMessage: doc.error_message,
+        })),
+      ],
+      attachedDocumentIds: Array.from(new Set([...session.attachedDocumentIds, ...toAdd.map((doc) => doc.id)])),
+    }));
+
+    try {
+      await attachDocumentsApi(sessionId, toAdd.map((doc) => doc.id));
+    } catch (err) {
+      console.error("Failed to attach documents to chat session", err);
+    }
+
+    for (const doc of withFileIds) {
+      if (!isTerminalDocumentStatus(doc.status)) pollDocumentStatus(sessionId, doc._fileId, doc.id);
+    }
+  }, [sessions, activeSession, ensureSessionId, updateSession, pollDocumentStatus]);
+
   const handleRemoveFile = useCallback((file: LocalChatFile) => {
     updateSession(activeSessionId, (session) => ({
       ...session,
@@ -322,7 +367,12 @@ export default function CanvasWorkspace({ canvasId }: Props) {
     <div className="flex h-svh w-screen overflow-hidden bg-[#fff7df]">
       <div className="relative flex-1">
         <TldrawCanvas onEditorReady={handleEditorReady} />
-        <CanvasToolbar editor={editor} canvasId={canvasId} />
+        <CanvasToolbar
+          editor={editor}
+          canvasId={canvasId}
+          attachedDocumentIds={activeSession?.attachedDocumentIds ?? []}
+          onAttachDocuments={(documents) => void attachExistingDocuments(documents)}
+        />
 
         {/* Top-left: back + save */}
         <div className="absolute left-4 top-4 z-50 flex items-center gap-2">
@@ -371,6 +421,7 @@ export default function CanvasWorkspace({ canvasId }: Props) {
               onNewSession={() => { const session = newSession(); setSessions((current) => [...current, session]); setActiveSessionId(session.id); }}
               onAddFiles={(files: File[]) => void handleAddFiles(files)}
               onRemoveFile={handleRemoveFile}
+              onAttachExisting={(document) => void attachExistingDocuments([document])}
               onExportMessage={exportMessage}
               onClose={() => setChatOpen(false)}
             />

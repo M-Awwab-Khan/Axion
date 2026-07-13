@@ -10,6 +10,7 @@ import {
   Maximize,
   BookOpen,
   GalleryThumbnails,
+  Library,
   Shapes,
 } from "lucide-react";
 import type { Editor } from "tldraw";
@@ -21,8 +22,10 @@ import {
   readFileText,
 } from "@/lib/file-utils";
 import { uploadFileApi } from "@/lib/api/upload";
+import type { DocumentAsset } from "@/lib/api/documents";
 import { blockShapeId, blockToShape } from "@/lib/block-to-shape";
 import { toast } from "sonner";
+import DocumentLibraryPanel from "./document-library-panel";
 import IconLibraryPanel from "./icon-library-panel";
 import FlashcardModal, { type FlashcardDraft } from "./modals/flashcard-modal";
 import QuizModal from "./modals/quiz-modal";
@@ -32,6 +35,8 @@ import type { QuizQuestion } from "@/types/blocks";
 type Props = {
   editor: Editor | null;
   canvasId: string;
+  attachedDocumentIds: string[];
+  onAttachDocuments: (documents: DocumentAsset[]) => void;
 };
 
 function spawn() {
@@ -46,11 +51,12 @@ async function addBlock(editor: Editor, canvasId: string, input: CreateBlockInpu
 
 const DIVIDER = <div className="mx-auto h-px w-7 bg-[#25211b]/15" />;
 
-export default function CanvasToolbar({ editor, canvasId }: Props) {
+export default function CanvasToolbar({ editor, canvasId, attachedDocumentIds, onAttachDocuments }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [flashcardOpen, setFlashcardOpen] = useState(false);
   const [quizOpen, setQuizOpen] = useState(false);
   const [iconLibraryOpen, setIconLibraryOpen] = useState(false);
+  const [documentLibraryOpen, setDocumentLibraryOpen] = useState(false);
 
   const disabled = !editor;
 
@@ -212,6 +218,14 @@ export default function CanvasToolbar({ editor, canvasId }: Props) {
           </button>
           <button
             className={btn}
+            onClick={() => setDocumentLibraryOpen(true)}
+            title="Document library"
+            aria-label="Open document library"
+          >
+            <Library className="size-5" />
+          </button>
+          <button
+            className={btn}
             disabled={disabled}
             onClick={() => setFlashcardOpen(true)}
             title="Create flashcard set"
@@ -293,6 +307,13 @@ export default function CanvasToolbar({ editor, canvasId }: Props) {
       )}
       {iconLibraryOpen && (
         <IconLibraryPanel onClose={() => setIconLibraryOpen(false)} onSelect={handleCreateIcon} />
+      )}
+      {documentLibraryOpen && (
+        <DocumentLibraryPanel
+          onClose={() => setDocumentLibraryOpen(false)}
+          attachedDocumentIds={attachedDocumentIds}
+          onAttach={onAttachDocuments}
+        />
       )}
     </>
   );

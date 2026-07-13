@@ -35,6 +35,9 @@ export const uploadDocumentApi = (file: File) => {
 
 export const getDocumentApi = (id: string) => apiFetch<DocumentAsset>(`/documents/${id}`);
 
+/** Full user-wide document library, newest first (backend default ordering). */
+export const listDocumentsApi = () => apiFetch<DocumentAsset[]>("/documents");
+
 export const deleteDocumentApi = (id: string) => apiFetch<void>(`/documents/${id}`, { method: "DELETE" });
 
 export const attachDocumentsApi = (sessionId: string, documentIds: string[]) =>

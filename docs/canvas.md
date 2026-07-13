@@ -98,6 +98,18 @@ No `persistenceKey` on `<Tldraw>` — shapes load exclusively from backend.
 - Selecting an icon creates an `icon` block at the current viewport center. Agent `create_icons` actions create the same `icon-block` shape type.
 - MVP intentionally excludes official AWS, Azure, and Google Cloud service icons; use generic/open symbols only.
 
+## Document Library & Chat Attachment (`lib/api/documents.ts`, `components/canvas/document-library-panel.tsx`, `components/chat/`)
+
+Two entry points onto the same user-wide document library (backend: `docs/backend.md`'s "Document library & retrieval" section), both funneling into `CanvasWorkspace`'s single `attachExistingDocuments()` / `handleAddFiles()` handlers so status polling, `localFiles` chips, and `attachedDocumentIds` stay consistent no matter which path was used:
+
+- **Toolbar button** (`Library` icon) opens `DocumentLibraryPanel` — browse/search the full library, upload, delete, multi-select, and "Attach to chat". Mirrors `icon-library-panel.tsx`'s layout/styling.
+- **Chat slash commands**, parsed in `chat-composer.tsx` (`parseSlashCommand`) from the composer textarea:
+  - `/attach` renders `SlashAttachPicker` — fetches the library fresh on open (not cached), filters by whatever follows `/attach`, selecting an item attaches it and clears the input.
+  - `/docs` lists documents currently attached to the active session (i.e. `localFiles.filter(f => f.documentId)`), with a remove button per entry.
+  - A bare Enter while either is showing does nothing (doesn't send the raw `/attach ...` text) — resolved only by picking an item.
+- `lib/document-status.tsx` — `documentStatusLabel()` / `DocumentStatusIcon` are shared between the composer's file chips, `SlashAttachPicker`, and `DocumentLibraryPanel` so ingestion status (`parsing`/`chunking`/`embedding`/`summarizing`/`ready`/`failed`) reads identically everywhere.
+- Attaching a document (any entry point) always adds a matching `LocalChatFile` to the active session, even for an already-processed library document — this is what makes `/docs` and the composer chip row a complete, consistent picture of "what's attached" regardless of how it got attached.
+
 ## AI-Generated Structured Blocks
 
 AI-generated quizzes and flashcards are first-class custom blocks, not tldraw-native shapes. The canvas agent emits `block` SSE events and the frontend creates them through the existing block API with `source: "ai_generated"`. The returned `CanvasBlock` is rendered with `blockToShape()` using the same `quiz-block` and `flashcard-set-block` ShapeUtils as manual toolbar creation.
