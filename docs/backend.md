@@ -19,6 +19,13 @@ All endpoints require `Authorization: Bearer <jwt>`.
 | DELETE | `/blocks/{id}` | 204 |
 | POST | `/upload` | 200 |
 | POST | `/canvases/{id}/agent/prompt` | 200 (SSE) |
+| POST | `/documents` | 201 |
+| GET | `/documents` | 200 |
+| GET | `/documents/{id}` | 200 |
+| DELETE | `/documents/{id}` | 204 |
+| GET | `/chat-sessions/{id}/documents` | 200 |
+| POST | `/chat-sessions/{id}/documents` | 201 |
+| DELETE | `/chat-sessions/{id}/documents/{document_id}` | 204 |
 
 ## Data Model
 
@@ -120,3 +127,17 @@ The backend still does not write blocks for diagram `action` events. Shape persi
 **No direct backend block-writing code** — the endpoint never touches `BlockService`/the DB. The frontend applies each streamed diagram action directly to the live tldraw `Editor` (`lib/agent/apply-agent-action.ts`), and the pre-existing `registerShapePersist` side-effect handlers (see `docs/canvas.md`) pick up the resulting `editor.createShape`/`updateShape`/`deleteShape` calls. Native tldraw shapes persist as `tldraw_shape` blocks. Agent-created icons persist as first-class `icon` blocks through the custom `icon-block` shape path. Quiz and flashcard agents emit `block` events whose payloads match the existing `BlockCreate` schema; the frontend persists those with the block REST API and then creates the returned shape.
 
 **Video jobs** — animated video prompts are delegated to an external Manim FastAPI service configured by `MANIM_SERVICE_URL`. Axion creates a placeholder `video` block and `video_generation_jobs` row, calls Manim `POST /jobs`, and exposes `GET /video-jobs/{job_id}` for polling. Manim sends milestone/final webhooks to `/internal/video-jobs/{job_id}/events` with `X-Axion-Webhook-Secret`; final completion includes a Cloudinary URL and Axion patches the linked block content.
+
+## Document library & retrieval (`models/document_*.py`, `services/document.py`, `services/chat_document.py`, `services/retrieval.py`, `agents/chat/*`, `routers/documents.py`)
+
+A user-wide document library backing a "chat with your documents" feature. Ingestion (parsing, chunking, embedding, hierarchical summarization) is owned by a separate **document-worker** service that shares this backend's Postgres — see `docs/document-worker-service-spec.md` for the full contract. The backend owns document-library metadata, chat attachments, and all retrieval-time decisions; it never parses, chunks, or embeds documents itself, and never writes to `document_chunks`/`document_summaries`.
+
+**Data model** — `document_assets` (user-wide library entry; unique on `(user_id, content_hash)` for per-user dedup — uploading the same bytes twice returns the existing row instead of re-ingesting), `document_ingestion_jobs` (queue table the backend inserts into once at enqueue time and never updates again), `document_chunks` (worker-owned, `pgvector` `embedding` column + a generated `tsv` tsvector column for hybrid search), `document_summaries` (worker-owned hierarchical chunk/section/document summaries), `chat_document_attachments` (backend-owned join table between `chat_sessions` and `document_assets`).
+
+**Upload/enqueue** (`DocumentService.upload_and_enqueue`) — hashes the uploaded bytes, and if `(user_id, content_hash)` already exists returns that row with no new Cloudinary upload or job (the dedup path). Otherwise uploads the original to Cloudinary via the existing `core/storage.py` and inserts a `document_assets` + `document_ingestion_jobs` row in one transaction; the document-worker picks it up via `SELECT ... FOR UPDATE SKIP LOCKED` polling, no HTTP call involved.
+
+**Chat attachment** (`ChatDocumentService`) — a chat session stores attachment rows only, never copies of parsed text or vectors. Attaching an already-attached document is a no-op.
+
+**Retrieval** (`RetrievalService`, `agents/chat/retrieval_router.py`) — when `AgentPromptRequest.document_ids` is non-empty, `ChatAgent` runs a small structured-output LLM classifier (`classify_retrieval`) to decide, per turn, whether the message is actually about the attached documents (many turns in a session with documents attached are still general chat), and if so whether it's a whole-document ask (`mode: "whole_document"` — answered from the `document_summaries` `level='document', scope_ref='root'` row) or a specific question (`mode: "targeted"` — hybrid retrieval: pgvector cosine similarity plus Postgres full-text search over `document_chunks`, combined with Reciprocal Rank Fusion, no separate reranker model in v1). Retrieved content is injected into the system prompt inside an explicit `<reference>` block the model is told is untrusted data, not instructions — mitigating prompt injection from document content. Citations (`document_id`, `filename`, `page_start`/`page_end`, `heading_path`) are attached programmatically from what was actually retrieved and streamed on the `action: message` SSE event's `citations` field — never requested from the LLM, so they can't be hallucinated. Citations are persisted alongside the message: `chat_messages.citations` (JSONB, nullable) mirrors the existing `follow_ups` column, written by `POST /chat-sessions/{id}/messages` and returned by `GET /chat-sessions/{id}/messages`, so reloading a chat session restores prior citations rather than losing them.
+
+**Query-time embeddings** (`core/embeddings.py`) — embeds retrieval queries with the same Gemini Embedding 2 model/dimension the document-worker used for chunks (required for cosine similarity to mean anything). Deliberately duplicates the worker's `_build_client` branch logic (Vertex vs. plain API-key auth) rather than sharing code across the two independently-deployable services — keep both in sync by hand if the embedding model config changes.

@@ -48,6 +48,7 @@ class ChatMessage(Base):
     role = Column(String(16), nullable=False)
     content = Column(Text, nullable=False)
     follow_ups = Column(JSONB, nullable=True)
+    citations = Column(JSONB, nullable=True)
     created_at = Column(
         DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)
     )

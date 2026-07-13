@@ -16,13 +16,14 @@ import type {
   AgentReviewRequestEvent,
   AgentStreamEvent,
   AgentTodoItem,
+  Citation,
 } from "@/types/agent";
 
 const MAX_REVIEW_ITERATIONS = 5;
 const VIDEO_JOB_POLL_INTERVAL_MS = 2000;
 
 export type CanvasAgentCallbacks = {
-  onAssistantMessage: (text: string, followUps?: string[]) => void;
+  onAssistantMessage: (text: string, followUps?: string[], citations?: Citation[]) => void;
   onTodo: (todo: AgentTodoItem) => void;
   onStatus: (text: string | null) => void;
 };
@@ -32,6 +33,7 @@ export type UseCanvasAgentResult = {
     message: string,
     history: AgentHistoryItem[],
     todos: AgentTodoItem[],
+    documentIds: string[],
     callbacks: CanvasAgentCallbacks,
   ) => Promise<void>;
   sending: boolean;
@@ -63,6 +65,7 @@ export function useCanvasAgent(editor: Editor | null, canvasId: string): UseCanv
       message: string,
       history: AgentHistoryItem[],
       todos: AgentTodoItem[],
+      documentIds: string[],
       callbacks: CanvasAgentCallbacks,
     ) => {
       if (!editor) return;
@@ -81,6 +84,7 @@ export function useCanvasAgent(editor: Editor | null, canvasId: string): UseCanv
           promptMessage,
           promptHistory,
           currentTodos,
+          documentIds,
           options,
         );
 
@@ -173,7 +177,11 @@ export function useCanvasAgent(editor: Editor | null, canvasId: string): UseCanv
             const agentAction: AgentAction = action.data;
 
             if (agentAction.action === "message") {
-              callbacks.onAssistantMessage(agentAction.text, agentAction.follow_ups);
+              callbacks.onAssistantMessage(
+                agentAction.text,
+                agentAction.follow_ups,
+                agentAction.citations,
+              );
               continue;
             }
 

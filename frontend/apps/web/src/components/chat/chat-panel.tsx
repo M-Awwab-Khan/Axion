@@ -31,7 +31,8 @@ type Props = {
   localFiles: LocalChatFile[];
   onSwitchSession: (id: string) => void;
   onNewSession: () => void;
-  onLocalFilesChange: (files: LocalChatFile[]) => void;
+  onAddFiles: (files: File[]) => void;
+  onRemoveFile: (file: LocalChatFile) => void;
   onExportMessage: (message: ChatMessage) => void;
   onFollowUp: (text: string) => void;
   onClose: () => void;
@@ -48,7 +49,7 @@ export default function ChatPanel({
   onInputChange,
   onSend,
   loadingText,
-  sessions, activeSessionId, localFiles, onSwitchSession, onNewSession, onLocalFilesChange, onExportMessage, onFollowUp, onClose,
+  sessions, activeSessionId, localFiles, onSwitchSession, onNewSession, onAddFiles, onRemoveFile, onExportMessage, onFollowUp, onClose,
 }: Props) {
   const reduceMotion = useReducedMotion();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -161,7 +162,8 @@ export default function ChatPanel({
         sending={sending}
         attachments={attachments}
         localFiles={localFiles}
-        onLocalFilesChange={onLocalFilesChange}
+        onAddFiles={onAddFiles}
+        onRemoveFile={onRemoveFile}
       />
       {(["n", "ne", "e", "se", "s", "sw", "w", "nw"] as ResizeEdge[]).map((edge) => (
         <div

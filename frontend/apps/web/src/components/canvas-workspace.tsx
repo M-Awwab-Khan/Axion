@@ -21,8 +21,18 @@ import {
 import { loadBlocks } from "@/lib/canvas-store";
 import { createBlock } from "@/lib/canvas-store";
 import { createChatMessage, createChatSession, listChatMessages, listChatSessions, patchChatSession } from "@/lib/api/chat";
+import {
+  attachDocumentsApi,
+  detachDocumentApi,
+  getDocumentApi,
+  isTerminalDocumentStatus,
+  listAttachedDocumentsApi,
+  uploadDocumentApi,
+} from "@/lib/api/documents";
 import { registerShapePersist, saveAll } from "@/lib/shape-persist";
 import type { AgentTodoItem } from "@/types/agent";
+
+const DOCUMENT_POLL_INTERVAL_MS = 3000;
 
 const WELCOME: ChatMessage = {
   id: "welcome",
@@ -35,7 +45,15 @@ const WELCOME: ChatMessage = {
 const HISTORY_WINDOW = 10;
 
 function newSession(): ChatSession {
-  return { id: crypto.randomUUID(), title: "New chat", messages: [WELCOME], localFiles: [], updatedAt: Date.now() };
+  return {
+    id: crypto.randomUUID(),
+    title: "New chat",
+    messages: [WELCOME],
+    localFiles: [],
+    attachedDocumentIds: [],
+    persisted: false,
+    updatedAt: Date.now(),
+  };
 }
 
 type Props = { canvasId: string };
@@ -64,7 +82,21 @@ export default function CanvasWorkspace({ canvasId }: Props) {
     void (async () => {
       const stored = await listChatSessions(canvasId);
       if (!stored.length) { setSessionsLoaded(true); return; }
-      const mapped = await Promise.all(stored.map(async (session) => ({ id: session.id, title: session.title, localFiles: [], updatedAt: new Date(session.updated_at).getTime(), messages: (await listChatMessages(session.id)).map((message) => ({ id: message.id, role: message.role, content: message.content, followUps: message.follow_ups })) })));
+      const mapped = await Promise.all(stored.map(async (session) => {
+        const [messages, attachments] = await Promise.all([
+          listChatMessages(session.id),
+          listAttachedDocumentsApi(session.id).catch(() => []),
+        ]);
+        return {
+          id: session.id,
+          title: session.title,
+          localFiles: [],
+          attachedDocumentIds: attachments.map((attachment) => attachment.document.id),
+          persisted: true,
+          updatedAt: new Date(session.updated_at).getTime(),
+          messages: messages.map((message) => ({ id: message.id, role: message.role, content: message.content, followUps: message.follow_ups, citations: message.citations })),
+        };
+      }));
       setSessions(mapped); setActiveSessionId(mapped[0].id); setSessionsLoaded(true);
     })().catch((error) => console.error("Failed to load chat sessions", error));
   }, [canvasId]);
@@ -145,6 +177,21 @@ export default function CanvasWorkspace({ canvasId }: Props) {
   const activeTodo = agentTodos.find((todo) => todo.status === "in-progress");
   const loadingText = activeTodo?.text ?? agentStatus ?? null;
 
+  /** Creates the backend chat_sessions row for the active session on first
+   * use (first message OR first document attach, whichever happens first),
+   * and never again — `persisted` (not a message-count heuristic) is what
+   * makes attach-before-first-message safe. */
+  const ensureSessionId = useCallback(async (): Promise<string> => {
+    if (sessionsLoaded && activeSession?.persisted) return activeSessionId;
+    const oldId = activeSessionId;
+    const stored = await createChatSession(canvasId);
+    setActiveSessionId(stored.id);
+    setSessions((current) =>
+      current.map((session) => (session.id === oldId ? { ...session, id: stored.id, persisted: true } : session)),
+    );
+    return stored.id;
+  }, [sessionsLoaded, activeSession, activeSessionId, canvasId]);
+
   const sendMessage = useCallback(async (nextMessage?: string) => {
     const text = (nextMessage ?? input).trim();
     if (!text || sending) return;
@@ -153,24 +200,19 @@ export default function CanvasWorkspace({ canvasId }: Props) {
       .filter((m) => m.id !== "welcome")
       .slice(-HISTORY_WINDOW)
       .map((m) => ({ role: m.role, text: m.content }));
+    const documentIds = activeSession?.attachedDocumentIds ?? [];
 
-    let sessionId = activeSessionId;
-    if (!sessionsLoaded || activeSession?.messages.length === 1 && activeSession.title === "New chat") {
-      const stored = await createChatSession(canvasId);
-      sessionId = stored.id;
-      setActiveSessionId(sessionId);
-      setSessions((current) => current.map((session) => session.id === activeSessionId ? { ...session, id: sessionId } : session));
-    }
+    const sessionId = await ensureSessionId();
     const title = activeSession?.title === "New chat" ? text.slice(0, 42) : activeSession?.title ?? "New chat";
     updateSession(sessionId, (session) => ({ ...session, title, updatedAt: Date.now(), messages: [...session.messages, { id: crypto.randomUUID(), role: "user", content: text }] }));
     void createChatMessage(sessionId, { role: "user", content: text });
     if (title !== "New chat") void patchChatSession(sessionId, title);
     setInput("");
 
-    await sendPrompt(text, history, agentTodos, {
-      onAssistantMessage: (assistantText, followUps) => {
-        updateSession(sessionId, (session) => ({ ...session, updatedAt: Date.now(), messages: [...session.messages, { id: crypto.randomUUID(), role: "assistant", content: assistantText, followUps }] }));
-        void createChatMessage(sessionId, { role: "assistant", content: assistantText, follow_ups: followUps });
+    await sendPrompt(text, history, agentTodos, documentIds, {
+      onAssistantMessage: (assistantText, followUps, citations) => {
+        updateSession(sessionId, (session) => ({ ...session, updatedAt: Date.now(), messages: [...session.messages, { id: crypto.randomUUID(), role: "assistant", content: assistantText, followUps, citations }] }));
+        void createChatMessage(sessionId, { role: "assistant", content: assistantText, follow_ups: followUps, citations });
       },
       onTodo: (todo) => {
         setAgentTodos((prev) => {
@@ -183,7 +225,91 @@ export default function CanvasWorkspace({ canvasId }: Props) {
       },
       onStatus: setAgentStatus,
     });
-  }, [input, sending, messages, sendPrompt, agentTodos, activeSessionId, updateSession]);
+  }, [input, sending, messages, activeSession, sendPrompt, agentTodos, ensureSessionId, updateSession]);
+
+  const pollDocumentStatus = useCallback((sessionId: string, fileId: string, documentId: string) => {
+    const tick = async () => {
+      let doc;
+      try {
+        doc = await getDocumentApi(documentId);
+      } catch (err) {
+        console.error("Failed to poll document status", documentId, err);
+        return;
+      }
+      updateSession(sessionId, (session) => ({
+        ...session,
+        localFiles: session.localFiles.map((file) =>
+          file.id === fileId
+            ? { ...file, status: doc.status, statusDetail: doc.status_detail, errorMessage: doc.error_message }
+            : file,
+        ),
+      }));
+      if (!isTerminalDocumentStatus(doc.status)) {
+        setTimeout(() => void tick(), DOCUMENT_POLL_INTERVAL_MS);
+      }
+    };
+    void tick();
+  }, [updateSession]);
+
+  const handleAddFiles = useCallback(async (files: File[]) => {
+    const sessionId = await ensureSessionId();
+    for (const file of files) {
+      const fileId = crypto.randomUUID();
+      updateSession(sessionId, (session) => ({
+        ...session,
+        localFiles: [...session.localFiles, { id: fileId, name: file.name, type: file.type || "file", size: file.size, status: "uploading" }],
+      }));
+
+      let uploaded;
+      try {
+        uploaded = await uploadDocumentApi(file);
+      } catch (err) {
+        console.error("Document upload failed", file.name, err);
+        updateSession(sessionId, (session) => ({
+          ...session,
+          localFiles: session.localFiles.map((f) => f.id === fileId ? { ...f, status: "failed", errorMessage: "Upload failed" } : f),
+        }));
+        continue;
+      }
+
+      updateSession(sessionId, (session) => ({
+        ...session,
+        localFiles: session.localFiles.map((f) =>
+          f.id === fileId
+            ? { ...f, documentId: uploaded.id, status: uploaded.status, statusDetail: uploaded.status_detail, errorMessage: uploaded.error_message, duplicate: uploaded.duplicate }
+            : f,
+        ),
+        attachedDocumentIds: session.attachedDocumentIds.includes(uploaded.id)
+          ? session.attachedDocumentIds
+          : [...session.attachedDocumentIds, uploaded.id],
+      }));
+
+      try {
+        await attachDocumentsApi(sessionId, [uploaded.id]);
+      } catch (err) {
+        console.error("Failed to attach document to chat session", uploaded.id, err);
+      }
+
+      if (!isTerminalDocumentStatus(uploaded.status)) {
+        pollDocumentStatus(sessionId, fileId, uploaded.id);
+      }
+    }
+  }, [ensureSessionId, updateSession, pollDocumentStatus]);
+
+  const handleRemoveFile = useCallback((file: LocalChatFile) => {
+    updateSession(activeSessionId, (session) => ({
+      ...session,
+      localFiles: session.localFiles.filter((f) => f.id !== file.id),
+      attachedDocumentIds: file.documentId
+        ? session.attachedDocumentIds.filter((id) => id !== file.documentId)
+        : session.attachedDocumentIds,
+    }));
+    if (file.documentId && activeSession?.persisted) {
+      void detachDocumentApi(activeSessionId, file.documentId).catch((err) =>
+        console.error("Failed to detach document", file.documentId, err),
+      );
+    }
+  }, [activeSessionId, activeSession, updateSession]);
 
   const exportMessage = useCallback(async (message: ChatMessage) => {
     if (!editor || message.role !== "assistant") return;
@@ -243,7 +369,8 @@ export default function CanvasWorkspace({ canvasId }: Props) {
               localFiles={activeSession?.localFiles ?? []}
               onSwitchSession={setActiveSessionId}
               onNewSession={() => { const session = newSession(); setSessions((current) => [...current, session]); setActiveSessionId(session.id); }}
-              onLocalFilesChange={(files: LocalChatFile[]) => updateSession(activeSessionId, (session) => ({ ...session, localFiles: files }))}
+              onAddFiles={(files: File[]) => void handleAddFiles(files)}
+              onRemoveFile={handleRemoveFile}
               onExportMessage={exportMessage}
               onClose={() => setChatOpen(false)}
             />

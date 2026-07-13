@@ -41,6 +41,7 @@ def _model_from_env(model_value: str | None = None, temperature: float = 0):
             max_output_tokens=MAX_TOKENS,
             credentials=credentials,
             project=os.getenv("GOOGLE_CLOUD_PROJECT"),
+            location=os.getenv("GOOGLE_CLOUD_LOCATION"),
             # thinking_level="",
         )
     raise RuntimeError(f"Unsupported LLM_MODEL provider for LangChain: {model}")

@@ -173,6 +173,7 @@ export async function buildAgentPromptRequest(
   message: string,
   history: AgentHistoryItem[],
   todos: AgentTodoItem[],
+  documentIds: string[] = [],
   options: { review?: boolean; editableShapeIds?: string[] } = {},
 ): Promise<AgentPromptRequest> {
   return {
@@ -186,5 +187,6 @@ export async function buildAgentPromptRequest(
     lints: detectAgentLints(editor),
     screenshot: await captureAgentScreenshot(editor),
     review: options.review ?? false,
+    document_ids: documentIds,
   };
 }

@@ -59,6 +59,12 @@ CANVAS_INTENT_CLASSIFIER_MODEL= # optional cheap model for all canvas-agent rout
 VISUALIZER_CLASSIFIER_MODEL= # optional cheap classifier model
 VISUALIZER_GENERATOR_MODEL= # optional coding model override
 WIDGET_DOCUMENT_SECRET=     # secret used to issue 5-minute iframe document URLs
+GOOGLE_CLOUD_PROJECT=       # Vertex AI project — used by gemini/ LLM_MODEL and by EMBEDDING_MODEL when set
+GOOGLE_CLOUD_LOCATION=      # Vertex AI region, e.g. us-central1 (default when GOOGLE_CLOUD_PROJECT is set)
+GOOGLE_APPLICATION_CREDENTIALS= # service-account key path for Vertex-backed Gemini/embeddings auth
+EMBEDDING_MODEL=            # e.g. gemini-embedding-2 — must match document-worker's EMBEDDING_MODEL exactly
+EMBEDDING_DIM=              # must equal document-worker's EMBEDDING_DIM and the migrated pgvector column width
+RAG_ROUTER_MODEL=           # optional cheap model for the retrieval-routing classifier (falls back to CANVAS_INTENT_CLASSIFIER_MODEL)
 ```
 
 ## Local widget origin
@@ -70,7 +76,9 @@ if yours does not, add `127.0.0.1 widgets.localhost` to `/etc/hosts`.
 
 ## Critical non-obvious rules
 
-**Two separate databases** — Neon (Drizzle, auth tables) ≠ Docker Postgres (SQLAlchemy, `canvases`/`blocks`). Alembic `env.py` filters to only those two tables; Drizzle `drizzle.config.ts` excludes them via `tablesFilter`.
+**Two separate databases** — Neon (Drizzle, auth tables) ≠ Docker Postgres (SQLAlchemy, `canvases`/`blocks`). Alembic `env.py` filters to only those two tables; Drizzle `drizzle.config.ts` excludes them via `tablesFilter`. **Known drift in this sandbox:** `backend/.env`'s `DATABASE_URL` currently points at the same Neon instance the frontend uses, not a separate Docker Postgres — confirmed by querying it directly (better-auth tables and `canvases`/`blocks`/etc. coexist there today). Alembic's `include_name` filter still only protects autogenerate diffs from touching the better-auth tables; it doesn't change where migrations actually run. Don't assume a second Postgres exists just because this note says it should.
+
+**Document library / document-worker integration** — `document_assets`, `document_ingestion_jobs`, `document_chunks` (pgvector `vector(1536)` + generated `tsv` tsvector), `document_summaries`, and `chat_document_attachments` are shared with a separate `document-worker` service (see `docs/document-worker-service-spec.md`). The backend owns migrations for all five tables and all of `chat_document_attachments`; the worker owns writes to `document_chunks`/`document_summaries` and most of `document_assets` after enqueue (status/parsed content) — the backend never writes those columns once a job exists. `EMBEDDING_DIM` is fixed at migration time and must exactly match both services' `EMBEDDING_DIM` env var and the document-worker's actual embedding model output width — a mismatch fails loudly at the worker's own startup schema check, not silently. Retrieval-time query embedding (`core/embeddings.py`) intentionally duplicates the worker's embedding-client construction logic rather than sharing code across the two independently-deployable services.
 
 **Docker → host networking** — `BETTER_AUTH_URL` must be `http://host.docker.internal:3001` inside Docker, not `localhost`. `docker-compose.yml` has `extra_hosts: host.docker.internal:host-gateway`.
 
@@ -97,3 +105,4 @@ if yours does not, add `127.0.0.1 widgets.localhost` to `/etc/hosts`.
 - [`docs/backend.md`](docs/backend.md) — REST API table, data model, Cloudinary storage, auth deep-dive
 - [`docs/canvas.md`](docs/canvas.md) — block types, shape persist logic, asset handling, tldraw component overrides
 - [`docs/agent-testing-prompts.md`](docs/agent-testing-prompts.md) — manual prompt suite for diagram agent testing
+- [`docs/document-worker-service-spec.md`](docs/document-worker-service-spec.md) — shared schema contract and build spec for the standalone document-worker service

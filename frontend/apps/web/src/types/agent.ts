@@ -82,10 +82,19 @@ export type DeleteShapeAction = {
   shape_id: string;
 };
 
+export type Citation = {
+  document_id: string;
+  filename: string;
+  page_start?: number | null;
+  page_end?: number | null;
+  heading_path?: string | null;
+};
+
 export type MessageAction = {
   action: "message";
   text: string;
   follow_ups?: string[];
+  citations?: Citation[];
 };
 
 // ── Batch actions (operate on multiple shapes at once) ──────────────────────
@@ -170,6 +179,7 @@ export type AgentPromptRequest = {
   lints?: AgentLint[];
   screenshot?: string;
   review?: boolean;
+  document_ids?: string[];
 };
 
 export type AgentTodoStatus = "todo" | "in-progress" | "done";

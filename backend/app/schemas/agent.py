@@ -1,3 +1,4 @@
+import uuid
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -71,10 +72,24 @@ class DeleteShapeAction(BaseModel):
     shape_id: str
 
 
+class Citation(BaseModel):
+    """One retrieved-chunk source backing a chat answer. Attached
+    programmatically from what RetrievalService actually fetched, never
+    requested from the LLM — a citation can't reference a chunk/page that
+    wasn't actually retrieved."""
+
+    document_id: str
+    filename: str
+    page_start: int | None = None
+    page_end: int | None = None
+    heading_path: str | None = None
+
+
 class MessageAction(BaseModel):
     action: Literal["message"]
     text: str
     follow_ups: list[str] = Field(default_factory=list, max_length=4)
+    citations: list[Citation] = Field(default_factory=list)
 
 
 # ── Batch actions (operate on multiple shapes at once) ─────────────────────────
@@ -194,6 +209,10 @@ class AgentPromptRequest(BaseModel):
     lints: list[AgentLint] = Field(default_factory=list)
     screenshot: str | None = None
     review: bool = False
+    # Document library ids attached to the active chat session for this
+    # turn. Empty for canvases that haven't attached any documents — the
+    # chat agent skips retrieval entirely in that case.
+    document_ids: list[uuid.UUID] = Field(default_factory=list)
 
 
 class AgentStreamEvent(BaseModel):

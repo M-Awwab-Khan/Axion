@@ -3,6 +3,7 @@ from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
+from schemas.agent import Citation
 
 
 class ChatSessionCreate(BaseModel):
@@ -27,6 +28,7 @@ class ChatMessageCreate(BaseModel):
     role: Literal["user", "assistant"]
     content: str = Field(min_length=1)
     follow_ups: list[str] | None = Field(default=None, max_length=4)
+    citations: list[Citation] | None = Field(default=None, max_length=20)
 
 
 class ChatMessageRead(ChatMessageCreate):

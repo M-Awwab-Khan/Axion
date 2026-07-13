@@ -72,7 +72,11 @@ class ChatService:
     ) -> ChatMessage:
         session = self._session(session_id, user_id)
         message = ChatMessage(
-            session_id=session.id, role=body.role, content=body.content, follow_ups=body.follow_ups
+            session_id=session.id,
+            role=body.role,
+            content=body.content,
+            follow_ups=body.follow_ups,
+            citations=[c.model_dump() for c in body.citations] if body.citations else None,
         )
         self.db.add(message)
         self.db.commit()

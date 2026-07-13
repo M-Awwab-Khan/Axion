@@ -10,6 +10,9 @@ import {
   Pencil,
   Mic,
   X,
+  Loader2,
+  CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
 import type { CanvasAttachment, LocalChatFile } from "@/components/canvas/types";
 
@@ -20,8 +23,43 @@ type Props = {
   sending: boolean;
   attachments: CanvasAttachment[];
   localFiles: LocalChatFile[];
-  onLocalFilesChange: (files: LocalChatFile[]) => void;
+  onAddFiles: (files: File[]) => void;
+  onRemoveFile: (file: LocalChatFile) => void;
 };
+
+/** Matches the backend/document-worker's product scope (PDF, Markdown, plain text). */
+const ACCEPTED_DOCUMENT_TYPES = "application/pdf,text/markdown,text/plain,.pdf,.md,.markdown,.txt";
+
+function statusLabel(file: LocalChatFile): string {
+  switch (file.status) {
+    case "uploading":
+      return "Uploading…";
+    case "uploaded":
+    case "queued":
+      return "Queued…";
+    case "parsing":
+      return "Parsing…";
+    case "chunking":
+      return "Chunking…";
+    case "embedding":
+      return "Embedding…";
+    case "summarizing":
+      return "Summarizing…";
+    case "ready":
+      return file.duplicate ? "Already in library" : "Ready";
+    case "failed":
+      return file.errorMessage || "Failed";
+    default:
+      return "";
+  }
+}
+
+function StatusIcon({ file }: { file: LocalChatFile }) {
+  if (file.status === "ready") return <CheckCircle2 className="size-3 text-[#1f8a4c]" />;
+  if (file.status === "failed") return <AlertCircle className="size-3 text-[#c1272d]" />;
+  if (file.status) return <Loader2 className="size-3 animate-spin" />;
+  return null;
+}
 
 export default function ChatComposer({
   value,
@@ -30,7 +68,8 @@ export default function ChatComposer({
   sending,
   attachments,
   localFiles,
-  onLocalFilesChange,
+  onAddFiles,
+  onRemoveFile,
 }: Props) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -46,7 +85,7 @@ export default function ChatComposer({
 
   const hasAttachments = attachments.length > 0;
   const disabled = (!value.trim() && !hasAttachments) || sending;
-  const addFiles = (files: FileList | File[]) => onLocalFilesChange([...localFiles, ...Array.from(files).map((file) => ({ id: crypto.randomUUID(), name: file.name, type: file.type || "file", size: file.size }))]);
+  const addFiles = (files: FileList | File[]) => onAddFiles(Array.from(files));
   const startVoice = () => {
     const Recognition = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
     if (!Recognition) return;
@@ -60,7 +99,24 @@ export default function ChatComposer({
   return (
     <div className="border-t-2 border-[#25211b] bg-white/70 p-3" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); addFiles(event.dataTransfer.files); }}>
       <div className="flex flex-col gap-2 rounded-2xl border-2 border-[#25211b] bg-[#fff7df] p-2 shadow-[0_4px_0_#25211b]">
-        {localFiles.length ? <div className="flex flex-wrap gap-1.5">{localFiles.map((file) => <span key={file.id} className="inline-flex items-center gap-1 rounded-md bg-[#ffc4df] px-2 py-1 text-xs font-bold"><FileText className="size-3" />{file.name} <button onClick={() => onLocalFilesChange(localFiles.filter((item) => item.id !== file.id))}><X className="size-3" /></button></span>)}</div> : null}
+        {localFiles.length ? (
+          <div className="flex flex-wrap gap-1.5">
+            {localFiles.map((file) => (
+              <span
+                key={file.id}
+                title={statusLabel(file)}
+                className="inline-flex items-center gap-1 rounded-md bg-[#ffc4df] px-2 py-1 text-xs font-bold"
+              >
+                <FileText className="size-3" />
+                {file.name}
+                <StatusIcon file={file} />
+                <button onClick={() => onRemoveFile(file)} aria-label={`Remove ${file.name}`}>
+                  <X className="size-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        ) : null}
         {/* Render selection context/sources inside the chatbox */}
         {attachments.length > 0 && (
           <div className="flex flex-wrap gap-1.5 border-b border-[#25211b]/10 pb-2 mb-1 px-1">
@@ -94,12 +150,22 @@ export default function ChatComposer({
           <button
             onClick={() => fileInputRef.current?.click()}
             className="grid size-9 shrink-0 place-items-center rounded-xl text-[#7a6b5c] hover:bg-white hover:text-[#7c5cff]"
-            aria-label="Attach file"
-            title="Drop files onto the canvas to attach them"
+            aria-label="Attach document"
+            title="Attach a PDF, Markdown, or text document to chat with"
           >
             <Paperclip className="size-5" />
           </button>
-          <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(event) => event.target.files && addFiles(event.target.files)} />
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept={ACCEPTED_DOCUMENT_TYPES}
+            className="hidden"
+            onChange={(event) => {
+              if (event.target.files) addFiles(event.target.files);
+              event.target.value = "";
+            }}
+          />
           <textarea
             ref={textareaRef}
             value={value}

@@ -71,6 +71,8 @@ class CanvasAgentRouter:
                 yield from _without_done(self.visualizer_agent.stream(body, offset=block_offset))
                 block_offset += 1
             elif intent in {"chat", "clarify"}:
-                yield from _without_done(self.chat_agent.stream(body))
+                yield from _without_done(
+                    self.chat_agent.stream(body, db=db, user_id=user_id)
+                )
 
         yield AgentStreamEvent(event="done", data={})

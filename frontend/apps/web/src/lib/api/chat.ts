@@ -1,4 +1,5 @@
 import { apiFetch } from "./client";
+import type { Citation } from "@/types/agent";
 
 export type PersistedChatSession = {
   id: string;
@@ -14,6 +15,7 @@ export type PersistedChatMessage = {
   role: "user" | "assistant";
   content: string;
   follow_ups?: string[];
+  citations?: Citation[];
   created_at: string;
 };
 

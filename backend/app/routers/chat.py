@@ -10,10 +10,23 @@ from schemas.chat import (
     ChatSessionPatch,
     ChatSessionRead,
 )
+from schemas.document import AttachDocumentsRequest, ChatDocumentAttachmentRead, DocumentAssetRead
 from services.chat import ChatService
+from services.chat_document import ChatDocumentService
 from sqlalchemy.orm import Session
 
 router = APIRouter(tags=["chat"])
+
+
+def _to_attachment_reads(
+    rows: list[tuple],
+) -> list[ChatDocumentAttachmentRead]:
+    return [
+        ChatDocumentAttachmentRead(
+            document=DocumentAssetRead.model_validate(asset), attached_at=attached_at
+        )
+        for asset, attached_at in rows
+    ]
 
 
 @router.get("/canvases/{canvas_id}/chat-sessions", response_model=list[ChatSessionRead])
@@ -80,3 +93,43 @@ def create_message(
     db: Session = Depends(get_db),
 ):
     return ChatService(db).create_message(session_id, body, current_user.id)
+
+
+@router.get(
+    "/chat-sessions/{session_id}/documents", response_model=list[ChatDocumentAttachmentRead]
+)
+def list_attached_documents(
+    session_id: uuid.UUID,
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = ChatDocumentService(db).list_attached(session_id, current_user.id)
+    return _to_attachment_reads(rows)
+
+
+@router.post(
+    "/chat-sessions/{session_id}/documents",
+    response_model=list[ChatDocumentAttachmentRead],
+    status_code=status.HTTP_201_CREATED,
+)
+def attach_documents(
+    session_id: uuid.UUID,
+    body: AttachDocumentsRequest,
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = ChatDocumentService(db).attach(session_id, current_user.id, body.document_ids)
+    return _to_attachment_reads(rows)
+
+
+@router.delete(
+    "/chat-sessions/{session_id}/documents/{document_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def detach_document(
+    session_id: uuid.UUID,
+    document_id: uuid.UUID,
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    ChatDocumentService(db).detach(session_id, current_user.id, document_id)
