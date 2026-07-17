@@ -77,11 +77,7 @@ def _intent_model():
     return _model_from_env(model_name, temperature=0)
 
 
-def classify_agent_intents(message: str, *, has_selection: bool = False) -> list[CanvasAgentIntent]:
-    # Selected-shape follow-ups must keep the editable-canvas contract without
-    # allowing a classifier to create a separate widget.
-    if has_selection:
-        return ["diagram"]
+def classify_agent_intents(message: str) -> list[CanvasAgentIntent]:
     try:
         response = _intent_model().invoke(
             [SystemMessage(content=_CLASSIFIER_PROMPT), HumanMessage(content=message)]

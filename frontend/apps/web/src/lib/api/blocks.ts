@@ -7,6 +7,7 @@ export type CreateBlockInput = {
   content: BlockContent;
   position: { x: number; y: number };
   size: { width: number; height: number };
+  replacement_claim?: string;
 };
 
 export type BlockPatch = {

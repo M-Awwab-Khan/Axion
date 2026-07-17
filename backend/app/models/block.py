@@ -27,6 +27,8 @@ class Block(Base):
     position_y = Column(Float, nullable=False, default=0.0)
     width = Column(Float, nullable=False, default=200.0)
     height = Column(Float, nullable=False, default=150.0)
+    replaces_block_id = Column(UUID(as_uuid=True), ForeignKey("blocks.id", ondelete="SET NULL"), nullable=True)
+    generation_context = Column(JSONB, nullable=True)
 
     created_at = Column(
         DateTime(timezone=True),

@@ -8,7 +8,7 @@ import { buildAgentPromptRequest } from "@/lib/agent/canvas-context";
 import { BACKEND_URL, getJwt } from "@/lib/api/client";
 import { getVideoJob, type VideoJob } from "@/lib/api/video-jobs";
 import { blockShapeId, blockToShape } from "@/lib/block-to-shape";
-import { createBlock } from "@/lib/canvas-store";
+import { createBlock, deleteBlock } from "@/lib/canvas-store";
 import type { CanvasBlock } from "@/types/blocks";
 import type {
   AgentAction,
@@ -153,9 +153,35 @@ export function useCanvasAgent(editor: Editor | null, canvasId: string): UseCanv
 
             if (action.event === "block") {
               try {
-                const block = await createBlock(canvasId, action.data);
+                const replacement = action.data.replacement_mode === "replace";
+                if (
+                  replacement &&
+                  (!action.data.source_shape_id || !action.data.replaces_block_id || !action.data.replacement_claim)
+                ) {
+                  throw new Error("Invalid replacement event.");
+                }
+                const source = replacement
+                  ? editor.getShape(action.data.source_shape_id as TLShapeId)
+                  : null;
+                const sourceProps = source?.props as Record<string, unknown> | undefined;
+                const block = await createBlock(canvasId, {
+                  ...action.data,
+                  ...(source
+                    ? {
+                        position: { x: source.x, y: source.y },
+                        size: {
+                          width: typeof sourceProps?.w === "number" ? sourceProps.w : action.data.size.width,
+                          height: typeof sourceProps?.h === "number" ? sourceProps.h : action.data.size.height,
+                        },
+                      }
+                    : {}),
+                });
                 const shape = blockToShape(block);
                 editor.createShape(shape);
+                if (replacement && action.data.replaces_block_id) {
+                  await deleteBlock(action.data.replaces_block_id);
+                  if (source) editor.deleteShape(source.id);
+                }
                 editor.select(shape.id as TLShapeId);
               } catch (err) {
                 console.error("Agent block creation failed:", action.data, err);
@@ -251,7 +277,13 @@ async function pollVideoJob(
     updateVideoJobPlaceholder(editor, job);
 
     if (job.status === "completed") {
-      if (job.block) applyBlockToEditor(editor, job.block);
+      if (job.block) {
+        applyBlockToEditor(editor, job.block);
+        if (job.block.replaces_block_id) {
+          await deleteBlock(job.block.replaces_block_id);
+          editor.deleteShape(blockShapeId(job.block.replaces_block_id) as TLShapeId);
+        }
+      }
       callbacks.onStatus(null);
       callbacks.onAssistantMessage(job.title ? `Video ready: ${job.title}` : "Video ready.");
       return;

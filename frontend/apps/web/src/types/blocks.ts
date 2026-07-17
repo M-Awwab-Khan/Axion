@@ -184,4 +184,5 @@ export interface CanvasBlock {
   size: { width: number; height: number };
   created_at: string;
   updated_at: string;
+  replaces_block_id?: string;
 }

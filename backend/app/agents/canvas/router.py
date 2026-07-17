@@ -2,6 +2,8 @@ import uuid
 from collections.abc import Iterator
 
 from agents.canvas.intent import classify_agent_intents
+from agents.canvas.context import build_agent_context
+from agents.canvas.planner import plan_operation
 from agents.chat.graph import ChatAgent
 from agents.diagram.graph import DiagramAgent
 from agents.diagram.llm import get_action_model
@@ -9,7 +11,9 @@ from agents.flashcards.graph import FlashcardAgent
 from agents.quiz.graph import QuizAgent
 from agents.video.graph import VideoAgent
 from agents.visualizer.graph import VisualizerAgent
+from core.logger import logger
 from schemas.agent import AgentPromptRequest, AgentStreamEvent
+from services.block import BlockService
 from sqlalchemy.orm import Session
 
 
@@ -45,17 +49,38 @@ class CanvasAgentRouter:
         user_id: str,
         db: Session,
     ) -> Iterator[AgentStreamEvent]:
-        intents = classify_agent_intents(body.message, has_selection=bool(body.selection))
+        if body.context.selection:
+            context = build_agent_context(body, canvas_id=canvas_id, user_id=user_id, db=db)
+            plan = plan_operation(body.message, context)
+            body = body.model_copy(update={"resolved_context": context, "operation_plan": plan})
+            logger.info(
+                "canvas_context operation=%s intent=%s mode=%s selected=%d detailed=%d omitted=%d bytes=%d fallback=%s",
+                plan.operation,
+                plan.intent,
+                plan.mode,
+                len(context.selection_ids),
+                len(context.artifacts),
+                context.omitted_count,
+                context.estimated_bytes,
+                plan.used_fallback,
+            )
+            intents = [plan.intent]
+        else:
+            intents = classify_agent_intents(body.message)
         block_offset = 0
         for intent in intents:
             if intent == "diagram":
                 yield from _without_done(self.diagram_agent.stream(body))
             elif intent == "quiz":
-                yield from _without_done(self.quiz_agent.stream(body, offset=block_offset))
-                block_offset += 1
+                yield from self._stream_blocks_with_replacements(
+                    self.quiz_agent, body, canvas_id, user_id, db, block_offset
+                )
+                block_offset += max(1, len(body.operation_plan.source_shape_ids) if body.operation_plan else 1)
             elif intent == "flashcard_set":
-                yield from _without_done(self.flashcard_agent.stream(body, offset=block_offset))
-                block_offset += 1
+                yield from self._stream_blocks_with_replacements(
+                    self.flashcard_agent, body, canvas_id, user_id, db, block_offset
+                )
+                block_offset += max(1, len(body.operation_plan.source_shape_ids) if body.operation_plan else 1)
             elif intent == "video":
                 yield from _without_done(
                     self.video_agent.stream(
@@ -68,11 +93,54 @@ class CanvasAgentRouter:
                 )
                 block_offset += 1
             elif intent == "visualizer":
-                yield from _without_done(self.visualizer_agent.stream(body, offset=block_offset))
-                block_offset += 1
+                yield from self._stream_blocks_with_replacements(
+                    self.visualizer_agent, body, canvas_id, user_id, db, block_offset
+                )
+                block_offset += max(1, len(body.operation_plan.source_shape_ids) if body.operation_plan else 1)
             elif intent in {"chat", "clarify"}:
                 yield from _without_done(
                     self.chat_agent.stream(body, db=db, user_id=user_id)
                 )
 
         yield AgentStreamEvent(event="done", data={})
+
+    def _stream_blocks_with_replacements(
+        self, agent, body, canvas_id: uuid.UUID, user_id: str, db: Session, offset: int
+    ) -> Iterator[AgentStreamEvent]:
+        sources = []
+        if body.operation_plan and body.operation_plan.target == "replacement" and body.resolved_context:
+            sources = [
+                artifact
+                for artifact in body.resolved_context.artifacts
+                if artifact.shape_id in body.operation_plan.source_shape_ids
+            ]
+        for index, source in enumerate(sources or [None]):
+            scoped_body = body
+            if source and body.resolved_context and body.operation_plan:
+                scoped_body = body.model_copy(
+                    update={
+                        "resolved_context": body.resolved_context.model_copy(
+                            update={"artifacts": [source], "selection_ids": [source.shape_id]}
+                        ),
+                        "operation_plan": body.operation_plan.model_copy(
+                            update={"source_shape_ids": [source.shape_id], "mode": "single"}
+                        ),
+                    }
+                )
+            for event in _without_done(agent.stream(scoped_body, offset=offset + index)):
+                if event.event == "block" and source and source.block_id:
+                    claim = BlockService(db).issue_replacement_claim(
+                        canvas_id=canvas_id,
+                        user_id=user_id,
+                        source_block_id=source.block_id,
+                        target_block_type=event.data["type"],
+                    )
+                    event.data.update(
+                        {
+                            "source_shape_id": source.shape_id,
+                            "replaces_block_id": str(source.block_id),
+                            "replacement_mode": "replace",
+                            "replacement_claim": claim,
+                        }
+                    )
+                yield event

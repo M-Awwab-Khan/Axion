@@ -100,7 +100,7 @@ renders a generated document wrapper from storage.
 
 ## Canvas agent (`agents/canvas/*`, `agents/diagram/*`, `agents/quiz/*`, `agents/flashcards/*`, `schemas/agent.py`, `routers/agent.py`)
 
-`POST /canvases/{canvas_id}/agent/prompt` — streams named SSE events from a canvas-wide backend router. The router classifies prompts and delegates to focused agents: diagram prompts use the existing LangGraph diagram agent, quiz prompts stream generated `quiz` blocks, flashcard prompts stream generated `flashcard_set` blocks, video prompts create a placeholder `video` block plus a `video_generation_jobs` row and start the external Manim service, and mixed prompts may stream diagram actions followed by generated block/job events. The frontend sends the current canvas context (`shapes`, `viewport`, `selection`, `editable_shape_ids`, `lints`, optional `screenshot`, `todos`, and chat `history`) with each request.
+`POST /canvases/{canvas_id}/agent/prompt` — streams named SSE events from a canvas-wide backend router. The frontend sends a bounded ordered selection manifest plus shallow canvas context. For a selection, the backend resolves canonical owned blocks, projects type-safe artifact context, validates a structured operation plan, then dispatches to the appropriate specialist. Selection never routes directly to diagram merely because it is non-empty. No-selection prompts retain the regular intent classifier path.
 
 SSE events:
 
@@ -116,7 +116,7 @@ SSE events:
 
 The backend still does not write blocks for diagram `action` events. Shape persistence remains the responsibility of tldraw editor side effects in `registerShapePersist`. Structured `block` events are persisted by the frontend through the existing block API.
 
-**Request** (`AgentPromptRequest`): `{ message, shapes, history, todos, viewport, selection, editable_shape_ids, lints, screenshot, review }`. `shapes` is the current canvas state built client-side by the frontend, not queried from the DB. `history` is a trimmed slice of the client's local chat log. `todos`, `viewport`, `selection`, `editable_shape_ids`, `lints`, and `screenshot` are optional visual/task context. Neither chat history nor todos are persisted server-side.
+**Request** (`AgentPromptRequest`): `{ message, shapes, history, todos, viewport, context, editable_shape_ids, lints, screenshot, review }`. `context.selection` contains shape/block identifiers, display type hints, bounds, and selection order; the backend treats these as untrusted and resolves stored content by canvas and user ownership. At most eight selected artifacts receive detailed context; unknown/embed blocks are reference-only.
 
 **Model call** (`agents/diagram/llm.py`): uses LangChain chat models selected by `LLM_MODEL` (`anthropic/...`, `openai/...`, or `gemini/...`) and binds the small action tools plus review/todo control tools. The graph emits each complete validated tool call as an SSE event. Review requests include the browser-captured screenshot when available; the frontend repeats review requests until the model emits `review_done`, stops requesting review, or reaches its safety cap.
 

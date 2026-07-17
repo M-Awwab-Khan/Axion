@@ -16,7 +16,8 @@ accurately in a clear teaching style. Use the prior conversation when it matters
 Do not create canvas content unless the user explicitly asks for a diagram, widget,
 quiz, flashcards, or video. When a question is ambiguous, ask one focused follow-up.
 Keep answers concise by default, but include a small example when it makes the idea
-easier to understand."""
+easier to understand. Never claim that you updated, created, replaced, or deleted a
+canvas artifact unless an agent action has actually been streamed for this turn."""
 
 _HISTORY_WINDOW_FOR_ROUTING = 4
 
@@ -61,6 +62,9 @@ class ChatAgent:
             logger.info("── chat:stream ── no document_ids attached, skipping retrieval entirely")
 
         system_prompt = _SYSTEM_PROMPT
+        if body.resolved_context and body.resolved_context.artifacts:
+            selected = [artifact.model_dump(mode="json", exclude_none=True) for artifact in body.resolved_context.artifacts]
+            system_prompt = f"{system_prompt}\n\n{_reference_block(str(selected))}"
         if retrieval_result and retrieval_result.context_text:
             system_prompt = f"{system_prompt}\n\n{_reference_block(retrieval_result.context_text)}"
             logger.info(

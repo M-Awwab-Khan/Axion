@@ -29,10 +29,13 @@ def _model_name(variable: str) -> str:
 
 
 def classify(body: AgentPromptRequest) -> VisualizerClassification:
+    selected = []
+    if body.resolved_context:
+        selected = [artifact.model_dump(mode="json", exclude_none=True) for artifact in body.resolved_context.artifacts]
     response = classifier_model().invoke(
         [
             SystemMessage(content=_prompt("classifier.md")),
-            HumanMessage(content=body.message),
+            HumanMessage(content=f"Request: {body.message}\nSelected artifact context: {selected}"),
         ]
     )
     text = response_text(response.content)
@@ -99,7 +102,8 @@ class VisualizerAgent:
                     HumanMessage(
                         content=(
                             f"Request: {body.message}\nCategory: {classification.category}\n"
-                            f"Entities: {', '.join(classification.entities)}"
+                            f"Entities: {', '.join(classification.entities)}\n"
+                            f"Selected reference context: {[artifact.model_dump(mode='json', exclude_none=True) for artifact in body.resolved_context.artifacts] if body.resolved_context else []}"
                         )
                     ),
                 ]

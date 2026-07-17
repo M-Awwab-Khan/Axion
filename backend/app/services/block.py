@@ -1,9 +1,16 @@
+import base64
+import hashlib
+import hmac
+import json
+import os
 import uuid
+from datetime import datetime, timedelta, timezone
 from typing import List
 
 from core.logger import logger
 from fastapi import HTTPException
 from models.block import Block
+from models.block_replacement_claim import BlockReplacementClaim
 from models.canvas import Canvas
 from schemas.block import BlockCreate, BlockPatch
 from services.base import BaseService
@@ -43,6 +50,7 @@ class BlockService(BaseService):
 
     def create_block(self, canvas_id: uuid.UUID, data: BlockCreate, user_id: str) -> Block:
         self._assert_canvas_owned(canvas_id, user_id)
+        claim = self._consume_replacement_claim(data.replacement_claim, canvas_id, user_id, data.type)
         block = Block(
             canvas_id=canvas_id,
             user_id=user_id,
@@ -53,12 +61,74 @@ class BlockService(BaseService):
             position_y=data.position.y,
             width=data.size.width,
             height=data.size.height,
+            replaces_block_id=claim.source_block_id if claim else None,
+            generation_context={"replacement": True} if claim else None,
         )
         self.db.add(block)
         self.db.commit()
         self.db.refresh(block)
         logger.info("Created %s block %s on canvas %s", data.type, block.id, canvas_id)
         return block
+
+    def issue_replacement_claim(
+        self,
+        *,
+        canvas_id: uuid.UUID,
+        user_id: str,
+        source_block_id: uuid.UUID,
+        target_block_type: str,
+    ) -> str:
+        source = (
+            self.db.query(Block)
+            .filter(Block.id == source_block_id, Block.canvas_id == canvas_id, Block.user_id == user_id)
+            .first()
+        )
+        if not source:
+            raise HTTPException(status_code=404, detail="Replacement source not found")
+        nonce = uuid.uuid4().hex
+        expires_at = datetime.now(timezone.utc) + timedelta(minutes=5)
+        self.db.add(
+            BlockReplacementClaim(
+                nonce=nonce,
+                canvas_id=canvas_id,
+                user_id=user_id,
+                source_block_id=source_block_id,
+                target_block_type=target_block_type,
+                expires_at=expires_at,
+            )
+        )
+        self.db.commit()
+        payload = {"nonce": nonce, "canvas_id": str(canvas_id), "user_id": user_id, "source_block_id": str(source_block_id), "target_block_type": target_block_type, "exp": int(expires_at.timestamp())}
+        encoded = base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode()).decode().rstrip("=")
+        signature = hmac.new(self._claim_secret(), encoded.encode(), hashlib.sha256).hexdigest()
+        return f"{encoded}.{signature}"
+
+    def _claim_secret(self) -> bytes:
+        secret = os.getenv("BETTER_AUTH_SECRET")
+        if not secret:
+            raise RuntimeError("BETTER_AUTH_SECRET is required for replacement claims")
+        return secret.encode()
+
+    def _consume_replacement_claim(
+        self, token: str | None, canvas_id: uuid.UUID, user_id: str, target_block_type: str
+    ) -> BlockReplacementClaim | None:
+        if not token:
+            return None
+        try:
+            encoded, signature = token.rsplit(".", 1)
+            expected = hmac.new(self._claim_secret(), encoded.encode(), hashlib.sha256).hexdigest()
+            if not hmac.compare_digest(signature, expected):
+                raise ValueError("signature")
+            payload = json.loads(base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)))
+            nonce = payload["nonce"]
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="Invalid replacement claim") from exc
+        claim = self.db.query(BlockReplacementClaim).filter(BlockReplacementClaim.nonce == nonce).with_for_update().first()
+        now = datetime.now(timezone.utc)
+        if not claim or claim.consumed_at or claim.expires_at <= now or claim.canvas_id != canvas_id or claim.user_id != user_id or claim.target_block_type != target_block_type:
+            raise HTTPException(status_code=400, detail="Expired or invalid replacement claim")
+        claim.consumed_at = now
+        return claim
 
     def patch_block(self, block_id: uuid.UUID, data: BlockPatch, user_id: str) -> Block:
         block = self._get_owned_block(block_id, user_id)

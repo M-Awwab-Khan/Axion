@@ -174,12 +174,25 @@ export type AgentPromptRequest = {
   history: AgentHistoryItem[];
   todos?: AgentTodoItem[];
   viewport?: AgentViewport;
-  selection?: string[];
+  context: CanvasContextRequest;
   editable_shape_ids?: string[];
   lints?: AgentLint[];
   screenshot?: string;
   review?: boolean;
   document_ids?: string[];
+};
+
+export type CanvasSelectionItem = {
+  shape_id: string;
+  block_id?: string;
+  client_kind: string;
+  bounds: { x: number; y: number; w: number; h: number };
+  order: number;
+};
+
+export type CanvasContextRequest = {
+  selection: CanvasSelectionItem[];
+  canvas_shape_ids: string[];
 };
 
 export type AgentTodoStatus = "todo" | "in-progress" | "done";
@@ -206,7 +219,15 @@ export type AgentLint = {
 export type AgentStatusEvent = { event: "status"; data: { text: string } };
 export type AgentTodoEvent = { event: "todo"; data: AgentTodoItem };
 export type AgentActionEvent = { event: "action"; data: AgentAction };
-export type AgentBlockEvent = { event: "block"; data: CreateBlockInput };
+export type AgentBlockEvent = {
+  event: "block";
+  data: CreateBlockInput & {
+    source_shape_id?: string;
+    replaces_block_id?: string;
+    replacement_mode?: "replace";
+    replacement_claim?: string;
+  };
+};
 export type AgentVideoJobEvent = {
   event: "video_job";
   data: { job: VideoJob; block: CanvasBlock };

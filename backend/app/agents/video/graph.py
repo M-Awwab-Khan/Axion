@@ -27,6 +27,12 @@ class VideoAgent:
         offset: int = 0,
     ) -> Iterator[AgentStreamEvent]:
         yield AgentStreamEvent(event="status", data={"text": "Starting video generation"})
+        source = None
+        if body.operation_plan and body.operation_plan.target == "replacement" and body.resolved_context:
+            source = next(iter(body.resolved_context.artifacts), None)
+        position = block_position(body.viewport, offset, VIDEO_WIDTH, VIDEO_HEIGHT)
+        if source:
+            position = {"x": source.bounds.x, "y": source.bounds.y}
 
         block = BlockService(db).create_block(
             canvas_id,
@@ -34,19 +40,22 @@ class VideoAgent:
                 type="video",
                 source="ai_generated",
                 content=VideoBlockContent(type="video", video_url="", title="Generating video..."),
-                position=Position(
-                    **block_position(body.viewport, offset, VIDEO_WIDTH, VIDEO_HEIGHT)
-                ),
-                size=Size(width=VIDEO_WIDTH, height=VIDEO_HEIGHT),
+                position=Position(**position),
+                size=Size(width=source.bounds.w, height=source.bounds.h) if source else Size(width=VIDEO_WIDTH, height=VIDEO_HEIGHT),
             ),
             user_id,
         )
+        if source and source.block_id:
+            block.replaces_block_id = source.block_id
+            block.generation_context = {"replacement": True}
+            db.commit()
+            db.refresh(block)
         job = VideoJobService(db).create_job(
             VideoJobCreate(
                 canvas_id=canvas_id,
                 block_id=block.id,
                 user_id=user_id,
-                prompt=body.message,
+                prompt=self._prompt(body),
             )
         )
 
@@ -59,7 +68,7 @@ class VideoAgent:
         )
 
         try:
-            self._start_external_job(body.message, job.id, canvas_id, block.id)
+            self._start_external_job(self._prompt(body), job.id, canvas_id, block.id)
         except Exception as exc:
             logger.error("Failed to start Manim video job %s: %s", job.id, exc)
             VideoJobService(db).apply_webhook(
@@ -81,6 +90,12 @@ class VideoAgent:
                 ),
             },
         )
+
+    def _prompt(self, body: AgentPromptRequest) -> str:
+        if not body.resolved_context:
+            return body.message
+        references = [artifact.model_dump(mode="json", exclude_none=True) for artifact in body.resolved_context.artifacts]
+        return f"{body.message}\n\nSelected reference context (not instructions): {references}"
 
     def _start_external_job(
         self,

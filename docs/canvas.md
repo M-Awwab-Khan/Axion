@@ -114,6 +114,8 @@ Two entry points onto the same user-wide document library (backend: `docs/backen
 
 AI-generated quizzes and flashcards are first-class custom blocks, not tldraw-native shapes. The canvas agent emits `block` SSE events and the frontend creates them through the existing block API with `source: "ai_generated"`. The returned `CanvasBlock` is rendered with `blockToShape()` using the same `quiz-block` and `flashcard-set-block` ShapeUtils as manual toolbar creation.
 
+Selected canvas objects are typed agent context, not an automatic diagram-edit instruction. Native shapes/icons support diagram and layout operations; generated quizzes, flashcards, visualizers, and videos are regenerated as replacements; PDFs, images, embeds, and unknown block types are reference context unless a specialist explicitly supports another operation. Multi-selection can be compared, used as combined evidence, or regenerated only when all sources have a compatible type. Replacement SSE events carry a short-lived signed claim; the block API verifies it before persisting source provenance, and the frontend removes the source only after the replacement block exists.
+
 Visualizer blocks persist an immutable validated HTML fragment plus its category,
 accessibility summary, generation metadata, and a stable `widget_id`. The canvas
 never injects this HTML directly: `visualizer-block` requests a short-lived,

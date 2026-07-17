@@ -1,6 +1,7 @@
 from core.database import Base
 
 from .block import Block
+from .block_replacement_claim import BlockReplacementClaim
 from .canvas import Canvas
 from .chat_document_attachment import ChatDocumentAttachment
 from .chat_session import ChatMessage, ChatSession

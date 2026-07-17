@@ -9,7 +9,9 @@ def build_diagram_system_prompt(body: AgentPromptRequest) -> str:
         "shapes": [shape.model_dump(exclude_none=True) for shape in body.shapes],
         "todos": [todo.model_dump() for todo in body.todos],
         "viewport": body.viewport.model_dump() if body.viewport else None,
-        "selection": body.selection,
+        "selection": body.resolved_context.model_dump(mode="json", exclude_none=True)
+        if body.resolved_context
+        else None,
         "editable_shape_ids": body.editable_shape_ids,
         "lints": [lint.model_dump(exclude_none=True) for lint in body.lints],
         "has_screenshot": bool(body.screenshot),

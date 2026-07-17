@@ -1,5 +1,5 @@
 import uuid
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -198,13 +198,92 @@ class AgentLint(BaseModel):
     message: str | None = None
 
 
+ArtifactKind = Literal[
+    "native_shape",
+    "text",
+    "image",
+    "pdf",
+    "diagram",
+    "visualizer",
+    "quiz",
+    "flashcard_set",
+    "video",
+    "embed",
+    "icon",
+    "unknown",
+]
+ArtifactCapability = Literal[
+    "reference", "compare", "derive", "layout_edit", "diagram_edit", "regenerate"
+]
+
+
+class ArtifactBounds(BaseModel):
+    x: float
+    y: float
+    w: float
+    h: float
+
+
+class CanvasSelectionItem(BaseModel):
+    shape_id: str
+    block_id: uuid.UUID | None = None
+    client_kind: str
+    bounds: ArtifactBounds
+    order: int = Field(ge=0)
+
+
+class CanvasContextRequest(BaseModel):
+    selection: list[CanvasSelectionItem] = Field(default_factory=list, max_length=12)
+    canvas_shape_ids: list[str] = Field(default_factory=list, max_length=48)
+
+
+class ResolvedArtifact(BaseModel):
+    shape_id: str
+    block_id: uuid.UUID | None = None
+    kind: ArtifactKind
+    title: str | None = None
+    summary: str | None = None
+    semantic_content: dict[str, Any] | None = None
+    capabilities: list[ArtifactCapability]
+    bounds: ArtifactBounds
+    source: dict[str, str] | None = None
+
+
+class AgentContext(BaseModel):
+    artifacts: list[ResolvedArtifact] = Field(default_factory=list, max_length=8)
+    selection_ids: list[str] = Field(default_factory=list, max_length=12)
+    neighborhood: list[AgentShapeSummary] = Field(default_factory=list, max_length=24)
+    omitted_count: int = 0
+    estimated_bytes: int = 0
+    warnings: list[str] = Field(default_factory=list)
+
+
+class ContextOperationPlan(BaseModel):
+    operation: Literal[
+        "explain",
+        "compare",
+        "derive",
+        "create_related",
+        "regenerate",
+        "layout_edit",
+        "diagram_edit",
+        "clarify",
+    ]
+    intent: Literal["diagram", "visualizer", "quiz", "flashcard_set", "video", "chat", "clarify"]
+    mode: Literal["none", "single", "per_artifact", "combined"]
+    source_shape_ids: list[str] = Field(default_factory=list, max_length=12)
+    target: Literal["answer", "new_artifact", "replacement", "canvas_layout"]
+    clarification: str | None = None
+    used_fallback: bool = False
+
+
 class AgentPromptRequest(BaseModel):
     message: str
     shapes: list[AgentShapeSummary] = Field(default_factory=list)
     history: list[AgentHistoryItem] = Field(default_factory=list)
     todos: list[AgentTodoItem] = Field(default_factory=list)
     viewport: AgentViewport | None = None
-    selection: list[str] = Field(default_factory=list)
+    context: CanvasContextRequest = Field(default_factory=CanvasContextRequest)
     editable_shape_ids: list[str] = Field(default_factory=list)
     lints: list[AgentLint] = Field(default_factory=list)
     screenshot: str | None = None
@@ -213,6 +292,8 @@ class AgentPromptRequest(BaseModel):
     # turn. Empty for canvases that haven't attached any documents — the
     # chat agent skips retrieval entirely in that case.
     document_ids: list[uuid.UUID] = Field(default_factory=list)
+    resolved_context: AgentContext | None = Field(default=None, exclude=True)
+    operation_plan: ContextOperationPlan | None = Field(default=None, exclude=True)
 
 
 class AgentStreamEvent(BaseModel):

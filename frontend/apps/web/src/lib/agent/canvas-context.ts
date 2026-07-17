@@ -15,6 +15,7 @@ import type {
   AgentShapeSummary,
   AgentTodoItem,
   AgentViewport,
+  CanvasSelectionItem,
 } from "@/types/agent";
 import { getIconById } from "@/lib/icons/icon-catalog";
 
@@ -44,11 +45,18 @@ function extractTextPreview(editor: Editor, shape: TLShape): string | undefined 
  * (which serves the block-persistence round trip) — this is a much smaller
  * projection meant only to ground the LLM's references to existing shapes.
  */
-export function serializeShapesForAgent(editor: Editor, maxShapes = 60): AgentShapeSummary[] {
+export function serializeShapesForAgent(
+  editor: Editor,
+  maxShapes = 60,
+  selectedIds: string[] = [],
+): AgentShapeSummary[] {
   const shapes = editor.getCurrentPageShapes();
-  const selected = shapes.length > maxShapes ? shapes.slice(-maxShapes) : shapes;
+  const selectedSet = new Set(selectedIds);
+  const selected = shapes.filter((shape) => selectedSet.has(shape.id));
+  const remaining = shapes.filter((shape) => !selectedSet.has(shape.id));
+  const prioritized = [...selected, ...remaining.slice(-Math.max(0, maxShapes - selected.length))];
 
-  return selected.map((shape) => {
+  return prioritized.map((shape) => {
     const props = shape.props as Record<string, unknown>;
     if ((shape.type as string) === "icon-block") {
       const iconId = props.icon_id as string | undefined;
@@ -86,8 +94,24 @@ export function serializeViewportForAgent(editor: Editor): AgentViewport {
   return { x: bounds.x, y: bounds.y, w: bounds.w, h: bounds.h };
 }
 
-export function serializeSelectionForAgent(editor: Editor): string[] {
-  return Array.from(editor.getSelectedShapeIds());
+export function serializeSelectionManifest(editor: Editor): CanvasSelectionItem[] {
+  return Array.from(editor.getSelectedShapeIds())
+    .flatMap((shapeId, order) => {
+      const shape = editor.getShape(shapeId);
+      const bounds = shape && editor.getShapePageBounds(shape);
+      if (!shape || !bounds) return [];
+      const meta = shape.meta as Record<string, unknown>;
+      return [
+        {
+          shape_id: shape.id,
+          ...(typeof meta.blockId === "string" ? { block_id: meta.blockId } : {}),
+          client_kind: typeof meta.kind === "string" ? meta.kind : shape.type,
+          bounds: { x: bounds.x, y: bounds.y, w: bounds.w, h: bounds.h },
+          order,
+        },
+      ];
+    })
+    .slice(0, 12);
 }
 
 export function detectAgentLints(editor: Editor): AgentLint[] {
@@ -176,13 +200,17 @@ export async function buildAgentPromptRequest(
   documentIds: string[] = [],
   options: { review?: boolean; editableShapeIds?: string[] } = {},
 ): Promise<AgentPromptRequest> {
+  const selection = serializeSelectionManifest(editor);
   return {
     message,
     history,
-    shapes: serializeShapesForAgent(editor),
+    shapes: serializeShapesForAgent(editor, 60, selection.map((item) => item.shape_id)),
     todos,
     viewport: serializeViewportForAgent(editor),
-    selection: serializeSelectionForAgent(editor),
+    context: {
+      selection,
+      canvas_shape_ids: Array.from(editor.getCurrentPageShapeIds()).slice(0, 48),
+    },
     editable_shape_ids: options.editableShapeIds ?? [],
     lints: detectAgentLints(editor),
     screenshot: await captureAgentScreenshot(editor),

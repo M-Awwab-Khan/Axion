@@ -172,6 +172,7 @@ class BlockCreate(BaseModel):
     content: BlockContent = Field(..., discriminator="type")
     position: Position
     size: Size
+    replacement_claim: str | None = None
 
 
 class BlockPatch(BaseModel):
@@ -193,6 +194,7 @@ class BlockRead(BaseModel):
     size: Size
     created_at: datetime
     updated_at: datetime
+    replaces_block_id: uuid.UUID | None = None
 
     model_config = {"from_attributes": True}
 
@@ -208,4 +210,5 @@ class BlockRead(BaseModel):
             size=Size(width=block.width, height=block.height),
             created_at=block.created_at,
             updated_at=block.updated_at,
+            replaces_block_id=block.replaces_block_id,
         )
