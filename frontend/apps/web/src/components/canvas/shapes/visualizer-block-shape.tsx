@@ -2,7 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BaseBoxShapeUtil, HTMLContainer, Rectangle2d, T } from "tldraw";
-import { createWidgetDocumentUrl, getWidgetStorage, setWidgetStorage } from "@/lib/api/widgets";
+import {
+  createWidgetDocumentUrl,
+  getWidgetStorage,
+  setWidgetStorage,
+} from "@/lib/api/widgets";
 import "./registry";
 
 export type VisualizerBlockShape = {
@@ -30,11 +34,22 @@ export class VisualizerBlockShapeUtil extends BaseBoxShapeUtil<any> {
   };
 
   override getDefaultProps(): VisualizerBlockShape["props"] {
-    return { widget_id: "", category: "chart", title: "Visualizer", validation_status: "fallback", w: 680, h: 460 };
+    return {
+      widget_id: "",
+      category: "chart",
+      title: "Visualizer",
+      validation_status: "fallback",
+      w: 680,
+      h: 460,
+    };
   }
 
   override getGeometry(shape: VisualizerBlockShape) {
-    return new Rectangle2d({ width: shape.props.w, height: shape.props.h, isFilled: true });
+    return new Rectangle2d({
+      width: shape.props.w,
+      height: shape.props.h,
+      isFilled: true,
+    });
   }
 
   override canResize = () => true;
@@ -64,7 +79,9 @@ function VisualizerView({ shape }: { shape: VisualizerBlockShape }) {
     void createWidgetDocumentUrl(widget_id)
       .then((result) => active && setUrl(result.url))
       .catch(() => active && setError(true));
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [widget_id, validation_status]);
 
   useEffect(() => {
@@ -72,17 +89,42 @@ function VisualizerView({ shape }: { shape: VisualizerBlockShape }) {
     const expectedOrigin = new URL(url).origin;
     const token = new URL(url).searchParams.get("token");
     const onMessage = (event: MessageEvent) => {
-      if (event.origin !== expectedOrigin || event.source !== iframeRef.current?.contentWindow) return;
-      const data = event.data as { type?: string; token?: string; key?: string; value?: string; request_id?: string };
-      if (!token || data.token !== token || !data.key || !data.request_id) return;
+      if (
+        event.origin !== expectedOrigin ||
+        event.source !== iframeRef.current?.contentWindow
+      )
+        return;
+      const data = event.data as {
+        type?: string;
+        token?: string;
+        key?: string;
+        value?: string;
+        request_id?: string;
+      };
+      if (!token || data.token !== token || !data.key || !data.request_id)
+        return;
       const reply = (payload: Record<string, unknown>) => {
-        iframeRef.current?.contentWindow?.postMessage({ ...payload, request_id: data.request_id, token }, expectedOrigin);
+        iframeRef.current?.contentWindow?.postMessage(
+          { ...payload, request_id: data.request_id, token },
+          expectedOrigin,
+        );
       };
       if (data.type === "widget:storage:get") {
-        void getWidgetStorage(widget_id, data.key).then((result) => reply({ type: "widget:storage:result", value: result.value })).catch(() => reply({ type: "widget:storage:error" }));
+        void getWidgetStorage(widget_id, data.key)
+          .then((result) =>
+            reply({ type: "widget:storage:result", value: result.value }),
+          )
+          .catch(() => reply({ type: "widget:storage:error" }));
       }
-      if (data.type === "widget:storage:set" && typeof data.value === "string") {
-        void setWidgetStorage(widget_id, data.key, data.value).then(() => reply({ type: "widget:storage:result", value: data.value })).catch(() => reply({ type: "widget:storage:error" }));
+      if (
+        data.type === "widget:storage:set" &&
+        typeof data.value === "string"
+      ) {
+        void setWidgetStorage(widget_id, data.key, data.value)
+          .then(() =>
+            reply({ type: "widget:storage:result", value: data.value }),
+          )
+          .catch(() => reply({ type: "widget:storage:error" }));
       }
     };
     window.addEventListener("message", onMessage);
@@ -98,11 +140,18 @@ function VisualizerView({ shape }: { shape: VisualizerBlockShape }) {
         <span className="capitalize">{category.replace("_", " ")}</span>
         <span className="truncate font-normal">{title}</span>
       </div>
-      <div className="relative flex-1 bg-white]" onPointerDown={(event) => event.stopPropagation()}>
+      <div
+        className="relative flex-1 bg-white]"
+        onPointerDown={(event) => event.stopPropagation()}
+      >
         {validation_status === "fallback" || error ? (
-          <div className="grid h-full place-items-center p-6 text-center text-sm text-[#7a6b5c]">This visual could not be generated. Try rephrasing your request.</div>
+          <div className="grid h-full place-items-center p-6 text-center text-sm text-[#7a6b5c]">
+            This visual could not be generated. Try rephrasing your request.
+          </div>
         ) : !url ? (
-          <div className="grid h-full place-items-center text-sm text-[#7a6b5c]">Loading visualizer…</div>
+          <div className="grid h-full place-items-center text-sm text-[#7a6b5c]">
+            Loading visualizer…
+          </div>
         ) : (
           <iframe
             title={title}

@@ -1,4 +1,5 @@
-export const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:8000";
+export const BACKEND_URL =
+  process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:8000";
 
 interface TokenCache {
   token: string;
@@ -22,7 +23,10 @@ export async function getJwt(): Promise<string> {
   return data.token;
 }
 
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+export async function apiFetch<T>(
+  path: string,
+  init?: RequestInit,
+): Promise<T> {
   const token = await getJwt();
   const res = await fetch(`${BACKEND_URL}${path}`, {
     ...init,
@@ -44,7 +48,10 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
  * Like apiFetch but sends a FormData body.
  * Does NOT set Content-Type — the browser must set it with the multipart boundary.
  */
-export async function apiFetchMultipart<T>(path: string, body: FormData): Promise<T> {
+export async function apiFetchMultipart<T>(
+  path: string,
+  body: FormData,
+): Promise<T> {
   const token = await getJwt();
   const res = await fetch(`${BACKEND_URL}${path}`, {
     method: "POST",

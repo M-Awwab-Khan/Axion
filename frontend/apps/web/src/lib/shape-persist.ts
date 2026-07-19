@@ -11,10 +11,18 @@
  *  3. All shapes: delete → backend block removed immediately.
  */
 
-import { getArrowBindings, type Editor, type TLArrowShape, type TLShape } from "tldraw";
+import {
+  getArrowBindings,
+  type Editor,
+  type TLArrowShape,
+  type TLShape,
+} from "tldraw";
 
 import { createBlock, deleteBlock, patchBlock } from "@/lib/canvas-store";
-import { shapePropsToContent, shapeToTldrawContent } from "@/lib/block-to-shape";
+import {
+  shapePropsToContent,
+  shapeToTldrawContent,
+} from "@/lib/block-to-shape";
 import type { TldrawArrowBinding, TldrawAsset } from "@/types/blocks";
 import { uploadFileApi } from "@/lib/api/upload";
 
@@ -64,7 +72,9 @@ function getBlockId(shape: TLShape): string | undefined {
 function geometryChanged(prev: TLShape, next: TLShape): boolean {
   const pp = prev.props as Record<string, number>;
   const np = next.props as Record<string, number>;
-  return prev.x !== next.x || prev.y !== next.y || pp.w !== np.w || pp.h !== np.h;
+  return (
+    prev.x !== next.x || prev.y !== next.y || pp.w !== np.w || pp.h !== np.h
+  );
 }
 
 function contentChanged(prev: TLShape, next: TLShape): boolean {
@@ -94,10 +104,15 @@ function nativeShapeChanged(prev: TLShape, next: TLShape): boolean {
  * Return the tldraw asset referenced by a shape's `assetId` prop, if any.
  * The returned object is ready to store in `TldrawShapeContent.asset`.
  */
-function getShapeAsset(editor: Editor, shape: TLShape): TldrawAsset | undefined {
-  const assetId = (shape.props as Record<string, unknown>).assetId as string | undefined;
+function getShapeAsset(
+  editor: Editor,
+  shape: TLShape,
+): TldrawAsset | undefined {
+  const assetId = (shape.props as Record<string, unknown>).assetId as
+    string | undefined;
   if (!assetId) return undefined;
-  const asset = editor.getAsset(assetId as never) as Record<string, unknown> | undefined;
+  const asset = editor.getAsset(assetId as never) as
+    Record<string, unknown> | undefined;
   if (!asset) return undefined;
   return {
     id: asset.id as string,
@@ -106,17 +121,24 @@ function getShapeAsset(editor: Editor, shape: TLShape): TldrawAsset | undefined 
   };
 }
 
-function getShapeArrowBindings(editor: Editor, shape: TLShape): TldrawArrowBinding[] | undefined {
+function getShapeArrowBindings(
+  editor: Editor,
+  shape: TLShape,
+): TldrawArrowBinding[] | undefined {
   if (shape.type !== "arrow") return undefined;
   const bindings = getArrowBindings(editor, shape as TLArrowShape);
   return [bindings.start, bindings.end]
-    .filter((binding): binding is NonNullable<typeof binding> => Boolean(binding))
+    .filter((binding): binding is NonNullable<typeof binding> =>
+      Boolean(binding),
+    )
     .map((binding) => {
       const target = editor.getShape(binding.toId);
       const targetBlockId = target ? getBlockId(target) : undefined;
       return {
         terminal: binding.props.terminal,
-        ...(targetBlockId ? { target_block_id: targetBlockId } : { target_shape_id: binding.toId }),
+        ...(targetBlockId
+          ? { target_block_id: targetBlockId }
+          : { target_shape_id: binding.toId }),
         normalized_anchor: binding.props.normalizedAnchor,
         is_exact: binding.props.isExact,
         is_precise: binding.props.isPrecise,
@@ -130,8 +152,12 @@ function getShapeArrowBindings(editor: Editor, shape: TLShape): TldrawArrowBindi
  * picker), upload it to Cloudinary and replace the src with the permanent URL.
  * After this resolves, `getShapeAsset()` will return the updated asset.
  */
-async function uploadAssetIfNeeded(editor: Editor, shape: TLShape): Promise<void> {
-  const assetId = (shape.props as Record<string, unknown>).assetId as string | undefined;
+async function uploadAssetIfNeeded(
+  editor: Editor,
+  shape: TLShape,
+): Promise<void> {
+  const assetId = (shape.props as Record<string, unknown>).assetId as
+    string | undefined;
   if (!assetId) return;
   const asset = editor.getAsset(assetId as never);
   if (!asset) return;
@@ -147,10 +173,12 @@ async function uploadAssetIfNeeded(editor: Editor, shape: TLShape): Promise<void
 
   try {
     const { url } = await uploadFileApi(file);
-    editor.store.put([{
-      ...assetRecord,
-      props: { ...props, src: url },
-    } as never]);
+    editor.store.put([
+      {
+        ...assetRecord,
+        props: { ...props, src: url },
+      } as never,
+    ]);
   } catch (err) {
     console.error("Failed to upload tldraw media asset:", err);
     // Continue with the data: URL as fallback — shape still renders locally.
@@ -164,9 +192,9 @@ async function uploadAssetIfNeeded(editor: Editor, shape: TLShape): Promise<void
  * Used by the explicit Save button.
  */
 export async function saveAll(editor: Editor): Promise<void> {
-  const shapes = editor.getCurrentPageShapes().filter(
-    (s) => ALL_MANAGED_SHAPE_TYPES.has(s.type) && getBlockId(s),
-  );
+  const shapes = editor
+    .getCurrentPageShapes()
+    .filter((s) => ALL_MANAGED_SHAPE_TYPES.has(s.type) && getBlockId(s));
   await Promise.all(
     shapes.map((shape) => {
       const blockId = getBlockId(shape)!;
@@ -184,7 +212,10 @@ export async function saveAll(editor: Editor): Promise<void> {
       const content = shapePropsToContent(shape.type, props);
       return patchBlock(blockId, {
         position: { x: shape.x, y: shape.y },
-        size: { width: (props.w as number) ?? 0, height: (props.h as number) ?? 0 },
+        size: {
+          width: (props.w as number) ?? 0,
+          height: (props.h as number) ?? 0,
+        },
         ...(content ? { content } : {}),
       });
     }),
@@ -197,7 +228,10 @@ export async function saveAll(editor: Editor): Promise<void> {
  * Attach shape-change, shape-create, and shape-delete handlers to the editor.
  * Returns a cleanup function — call it on component unmount.
  */
-export function registerShapePersist(editor: Editor, canvasId: string): () => void {
+export function registerShapePersist(
+  editor: Editor,
+  canvasId: string,
+): () => void {
   // Dirty sets for custom block shapes
   const dirtyGeometry = new Set<string>();
   const dirtyContent = new Set<string>();
@@ -231,7 +265,10 @@ export function registerShapePersist(editor: Editor, canvasId: string): () => vo
       if (!shape) continue;
       const blockId = getBlockId(shape);
       if (!blockId) continue;
-      const content = shapePropsToContent(shape.type, shape.props as Record<string, unknown>);
+      const content = shapePropsToContent(
+        shape.type,
+        shape.props as Record<string, unknown>,
+      );
       if (content) void patchBlock(blockId, { content });
     }
     dirtyContent.clear();
@@ -309,8 +346,8 @@ export function registerShapePersist(editor: Editor, canvasId: string): () => vo
             const block = await createBlock(canvasId, {
               type: content.type,
               source:
-                ((shape.meta as Record<string, unknown>).source as "user" | "ai_generated") ??
-                "user",
+                ((shape.meta as Record<string, unknown>).source as
+                  "user" | "ai_generated") ?? "user",
               content,
               position: { x: shape.x, y: shape.y },
               size: {

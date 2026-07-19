@@ -25,7 +25,8 @@ export default function EmptyState({ onCreateNew }: Props) {
           Your study desk is empty
         </h2>
         <p className="mt-2 font-sans text-base font-semibold text-[#7a6b5c]">
-          Create your first canvas to start collecting notes, asking questions, and building visual explanations.
+          Create your first canvas to start collecting notes, asking questions,
+          and building visual explanations.
         </p>
       </div>
 

@@ -16,7 +16,9 @@ export default function FlashcardModal({ onClose, onConfirm }: Props) {
   ]);
 
   const updateCard = (i: number, field: keyof FlashcardDraft, value: string) =>
-    setCards((prev) => prev.map((c, idx) => (idx === i ? { ...c, [field]: value } : c)));
+    setCards((prev) =>
+      prev.map((c, idx) => (idx === i ? { ...c, [field]: value } : c)),
+    );
 
   const addCard = () => setCards((prev) => [...prev, { front: "", back: "" }]);
 
@@ -39,7 +41,9 @@ export default function FlashcardModal({ onClose, onConfirm }: Props) {
         onPointerDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-[#25211b]">New Flashcard Set</h2>
+          <h2 className="text-base font-bold text-[#25211b]">
+            New Flashcard Set
+          </h2>
           <button
             onClick={onClose}
             className="grid size-7 place-items-center rounded-lg text-[#25211b] hover:bg-[#ffc4df]"

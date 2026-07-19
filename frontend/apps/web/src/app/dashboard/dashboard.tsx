@@ -44,7 +44,8 @@ export default function Dashboard({ userName, userEmail }: Props) {
   });
 
   const renameMutation = useMutation({
-    mutationFn: ({ id, name }: { id: string; name: string }) => renameCanvas(id, name),
+    mutationFn: ({ id, name }: { id: string; name: string }) =>
+      renameCanvas(id, name),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["canvases"] }),
   });
 
@@ -122,7 +123,8 @@ export default function Dashboard({ userName, userEmail }: Props) {
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Chip color="bg-[#ffe38a]">
                   <LayoutGrid className="size-3" />
-                  {canvases.length} {canvases.length === 1 ? "canvas" : "canvases"}
+                  {canvases.length}{" "}
+                  {canvases.length === 1 ? "canvas" : "canvases"}
                 </Chip>
                 <Chip color="bg-[#b8f7d4]">
                   {totalBlocks} {totalBlocks === 1 ? "block" : "blocks"} total

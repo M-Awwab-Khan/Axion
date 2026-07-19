@@ -28,7 +28,11 @@ export function AuthCard({
   async function signInWithGoogle() {
     await authClient.signIn.social(
       { provider: "google", callbackURL: "/dashboard" },
-      { onError: (e) => { toast.error(e.error.message || e.error.statusText); } },
+      {
+        onError: (e) => {
+          toast.error(e.error.message || e.error.statusText);
+        },
+      },
     );
   }
 
@@ -40,7 +44,9 @@ export function AuthCard({
       transition={{ duration: 0.45 }}
       className="mx-auto w-full max-w-md rounded-[2.25rem] bg-white/90 p-5 shadow-[0_12px_0_#25211b] ring-2 ring-[#25211b] sm:p-7"
     >
-      <div className={`mb-7 rounded-[1.75rem] p-5 ring-2 ring-[#25211b] ${isSignUp ? "bg-[#b8f7d4]" : "bg-[#ffc4df]"}`}>
+      <div
+        className={`mb-7 rounded-[1.75rem] p-5 ring-2 ring-[#25211b] ${isSignUp ? "bg-[#b8f7d4]" : "bg-[#ffc4df]"}`}
+      >
         <p className="font-display text-4xl font-black leading-none tracking-[-0.04em]">
           {isSignUp ? "create account" : "log back in"}
         </p>
@@ -68,9 +74,15 @@ export function AuthCard({
       </div>
 
       {isSignUp ? (
-        <SignUpForm isPending={isPending} onSuccess={() => router.push("/dashboard")} />
+        <SignUpForm
+          isPending={isPending}
+          onSuccess={() => router.push("/dashboard")}
+        />
       ) : (
-        <SignInForm isPending={isPending} onSuccess={() => router.push("/dashboard")} />
+        <SignInForm
+          isPending={isPending}
+          onSuccess={() => router.push("/dashboard")}
+        />
       )}
 
       <p className="mt-5 text-center text-sm font-semibold text-[#7a6b5c]">

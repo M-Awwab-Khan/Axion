@@ -31,7 +31,9 @@ export default function NewCanvasModal({ onClose, onConfirm }: Props) {
         onPointerDown={(e) => e.stopPropagation()}
       >
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="font-display text-2xl font-black text-[#25211b]">New canvas</h2>
+          <h2 className="font-display text-2xl font-black text-[#25211b]">
+            New canvas
+          </h2>
           <button
             onClick={onClose}
             className="grid size-8 place-items-center rounded-xl text-[#25211b] hover:bg-[#25211b]/10"
@@ -42,7 +44,10 @@ export default function NewCanvasModal({ onClose, onConfirm }: Props) {
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div>
-            <label htmlFor="canvas-name" className="mb-1.5 block text-xs font-black uppercase tracking-wide text-[#7a6b5c]">
+            <label
+              htmlFor="canvas-name"
+              className="mb-1.5 block text-xs font-black uppercase tracking-wide text-[#7a6b5c]"
+            >
               Canvas name
             </label>
             <input

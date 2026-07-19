@@ -22,9 +22,15 @@ export default function SlashAttachPicker({ query, onSelect }: Props) {
   useEffect(() => {
     let cancelled = false;
     listDocumentsApi()
-      .then((docs) => { if (!cancelled) setDocuments(docs); })
-      .catch(() => { if (!cancelled) setError("Failed to load your document library."); });
-    return () => { cancelled = true; };
+      .then((docs) => {
+        if (!cancelled) setDocuments(docs);
+      })
+      .catch(() => {
+        if (!cancelled) setError("Failed to load your document library.");
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const filtered = (documents ?? []).filter((doc) =>
@@ -34,17 +40,22 @@ export default function SlashAttachPicker({ query, onSelect }: Props) {
   return (
     <div className="mb-2 max-h-64 overflow-y-auto rounded-2xl border-2 border-[#25211b] bg-white p-2 shadow-[0_4px_0_#25211b]">
       <div className="mb-1.5 px-1 text-[0.65rem] font-bold uppercase tracking-wide text-[#7a6b5c]">
-        Attach a document — {query.trim() ? `matching "${query.trim()}"` : "type to search"}
+        Attach a document —{" "}
+        {query.trim() ? `matching "${query.trim()}"` : "type to search"}
       </div>
       {documents === null ? (
         <div className="flex items-center gap-2 px-2 py-3 text-sm font-semibold text-[#7a6b5c]">
           <Loader2 className="size-4 animate-spin" /> Loading your library…
         </div>
       ) : error ? (
-        <div className="px-2 py-3 text-sm font-semibold text-[#c1272d]">{error}</div>
+        <div className="px-2 py-3 text-sm font-semibold text-[#c1272d]">
+          {error}
+        </div>
       ) : filtered.length === 0 ? (
         <div className="px-2 py-3 text-sm font-semibold text-[#7a6b5c]">
-          {documents.length === 0 ? "No documents in your library yet — attach one from the paperclip or the document library." : "No documents match."}
+          {documents.length === 0
+            ? "No documents in your library yet — attach one from the paperclip or the document library."
+            : "No documents match."}
         </div>
       ) : (
         <div className="flex flex-col gap-0.5">

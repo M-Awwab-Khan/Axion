@@ -55,7 +55,9 @@ export default function ProgressStream({ connection, status, error }: Props) {
             ) : (
               <ol className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 {STAGE_ORDER.filter((s) => s !== "done").map((stage) => {
-                  const currentIdx = status ? STAGE_ORDER.indexOf(status.stage) : -1;
+                  const currentIdx = status
+                    ? STAGE_ORDER.indexOf(status.stage)
+                    : -1;
                   const myIdx = STAGE_ORDER.indexOf(stage);
                   const active = status?.stage === stage;
                   const complete = currentIdx > myIdx;

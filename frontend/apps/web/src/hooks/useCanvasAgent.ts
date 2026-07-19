@@ -3,7 +3,10 @@
 import { useCallback, useState } from "react";
 import type { Editor, TLShapeId } from "tldraw";
 
-import { applyAgentAction, sanitizeAgentAction } from "@/lib/agent/apply-agent-action";
+import {
+  applyAgentAction,
+  sanitizeAgentAction,
+} from "@/lib/agent/apply-agent-action";
 import { buildAgentPromptRequest } from "@/lib/agent/canvas-context";
 import { BACKEND_URL, getJwt } from "@/lib/api/client";
 import { getVideoJob, type VideoJob } from "@/lib/api/video-jobs";
@@ -23,7 +26,11 @@ const MAX_REVIEW_ITERATIONS = 5;
 const VIDEO_JOB_POLL_INTERVAL_MS = 2000;
 
 export type CanvasAgentCallbacks = {
-  onAssistantMessage: (text: string, followUps?: string[], citations?: Citation[]) => void;
+  onAssistantMessage: (
+    text: string,
+    followUps?: string[],
+    citations?: Citation[],
+  ) => void;
   onTodo: (todo: AgentTodoItem) => void;
   onStatus: (text: string | null) => void;
 };
@@ -56,7 +63,10 @@ function parseSseEvent(rawEvent: string): AgentStreamEvent | null {
  * backend, reads the SSE stream, and applies diagram actions or generated
  * structured blocks to the live tldraw `Editor`.
  */
-export function useCanvasAgent(editor: Editor | null, canvasId: string): UseCanvasAgentResult {
+export function useCanvasAgent(
+  editor: Editor | null,
+  canvasId: string,
+): UseCanvasAgentResult {
   const [sending, setSending] = useState(false);
   const [lastError, setLastError] = useState<string | null>(null);
 
@@ -88,11 +98,17 @@ export function useCanvasAgent(editor: Editor | null, canvasId: string): UseCanv
           options,
         );
 
-        const res = await fetch(`${BACKEND_URL}/canvases/${canvasId}/agent/prompt`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-          body: JSON.stringify(body),
-        });
+        const res = await fetch(
+          `${BACKEND_URL}/canvases/${canvasId}/agent/prompt`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify(body),
+          },
+        );
         if (!res.ok || !res.body) {
           throw new Error(`${res.status}: ${await res.text()}`);
         }
@@ -130,7 +146,9 @@ export function useCanvasAgent(editor: Editor | null, canvasId: string): UseCanv
 
             if (action.event === "todo") {
               callbacks.onTodo(action.data);
-              const index = currentTodos.findIndex((todo) => todo.id === action.data.id);
+              const index = currentTodos.findIndex(
+                (todo) => todo.id === action.data.id,
+              );
               if (index === -1) currentTodos.push(action.data);
               else currentTodos[index] = action.data;
               continue;
@@ -147,7 +165,8 @@ export function useCanvasAgent(editor: Editor | null, canvasId: string): UseCanv
 
             if (action.event === "review_done") {
               reviewDone = true;
-              if (action.data.message) callbacks.onAssistantMessage(action.data.message);
+              if (action.data.message)
+                callbacks.onAssistantMessage(action.data.message);
               continue;
             }
 
@@ -156,22 +175,31 @@ export function useCanvasAgent(editor: Editor | null, canvasId: string): UseCanv
                 const replacement = action.data.replacement_mode === "replace";
                 if (
                   replacement &&
-                  (!action.data.source_shape_id || !action.data.replaces_block_id || !action.data.replacement_claim)
+                  (!action.data.source_shape_id ||
+                    !action.data.replaces_block_id ||
+                    !action.data.replacement_claim)
                 ) {
                   throw new Error("Invalid replacement event.");
                 }
                 const source = replacement
                   ? editor.getShape(action.data.source_shape_id as TLShapeId)
                   : null;
-                const sourceProps = source?.props as Record<string, unknown> | undefined;
+                const sourceProps = source?.props as
+                  Record<string, unknown> | undefined;
                 const block = await createBlock(canvasId, {
                   ...action.data,
                   ...(source
                     ? {
                         position: { x: source.x, y: source.y },
                         size: {
-                          width: typeof sourceProps?.w === "number" ? sourceProps.w : action.data.size.width,
-                          height: typeof sourceProps?.h === "number" ? sourceProps.h : action.data.size.height,
+                          width:
+                            typeof sourceProps?.w === "number"
+                              ? sourceProps.w
+                              : action.data.size.width,
+                          height:
+                            typeof sourceProps?.h === "number"
+                              ? sourceProps.h
+                              : action.data.size.height,
                         },
                       }
                     : {}),
@@ -215,7 +243,10 @@ export function useCanvasAgent(editor: Editor | null, canvasId: string): UseCanv
             if (!sanitized) continue;
             try {
               editor.run(() => applyAgentAction(editor, sanitized, idMap));
-              for (const shapeId of touchedShapeIdsForAction(sanitized, idMap)) {
+              for (const shapeId of touchedShapeIdsForAction(
+                sanitized,
+                idMap,
+              )) {
                 touchedShapeIds.add(shapeId);
               }
             } catch (err) {
@@ -234,18 +265,26 @@ export function useCanvasAgent(editor: Editor | null, canvasId: string): UseCanv
       try {
         const currentTodos = [...todos];
         const editableShapeIds: string[] = [];
-        let reviewRequest = await runPrompt(message, history, currentTodos, { editableShapeIds });
+        let reviewRequest = await runPrompt(message, history, currentTodos, {
+          editableShapeIds,
+        });
         let reviewIterations = 0;
 
         while (reviewRequest && reviewIterations < MAX_REVIEW_ITERATIONS) {
           reviewIterations += 1;
-          reviewRequest = await runPrompt(reviewRequest.message, history, currentTodos, {
-            review: true,
-            editableShapeIds,
-          });
+          reviewRequest = await runPrompt(
+            reviewRequest.message,
+            history,
+            currentTodos,
+            {
+              review: true,
+              editableShapeIds,
+            },
+          );
         }
       } catch (err) {
-        const message = err instanceof Error ? err.message : "Canvas agent request failed.";
+        const message =
+          err instanceof Error ? err.message : "Canvas agent request failed.";
         setLastError(message);
       } finally {
         callbacks.onStatus(null);
@@ -264,7 +303,9 @@ async function pollVideoJob(
   callbacks: CanvasAgentCallbacks,
 ): Promise<void> {
   while (true) {
-    await new Promise((resolve) => setTimeout(resolve, VIDEO_JOB_POLL_INTERVAL_MS));
+    await new Promise((resolve) =>
+      setTimeout(resolve, VIDEO_JOB_POLL_INTERVAL_MS),
+    );
     let job: VideoJob;
     try {
       job = await getVideoJob(jobId);
@@ -281,11 +322,15 @@ async function pollVideoJob(
         applyBlockToEditor(editor, job.block);
         if (job.block.replaces_block_id) {
           await deleteBlock(job.block.replaces_block_id);
-          editor.deleteShape(blockShapeId(job.block.replaces_block_id) as TLShapeId);
+          editor.deleteShape(
+            blockShapeId(job.block.replaces_block_id) as TLShapeId,
+          );
         }
       }
       callbacks.onStatus(null);
-      callbacks.onAssistantMessage(job.title ? `Video ready: ${job.title}` : "Video ready.");
+      callbacks.onAssistantMessage(
+        job.title ? `Video ready: ${job.title}` : "Video ready.",
+      );
       return;
     }
 
@@ -333,7 +378,10 @@ function resolveActionId(idMap: Map<string, TLShapeId>, id: string): string {
   return idMap.get(id) ?? id;
 }
 
-function touchedShapeIdsForAction(action: AgentAction, idMap: Map<string, TLShapeId>): string[] {
+function touchedShapeIdsForAction(
+  action: AgentAction,
+  idMap: Map<string, TLShapeId>,
+): string[] {
   switch (action.action) {
     case "create": {
       const id = idMap.get(action.shape_id);

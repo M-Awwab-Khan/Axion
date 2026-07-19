@@ -68,12 +68,7 @@ export interface DiagramBlockContent extends BaseBlockContent {
 }
 
 export type VisualizerCategory =
-  | "diagram"
-  | "chart"
-  | "interactive_sim"
-  | "data_viz"
-  | "game"
-  | "mockup";
+  "diagram" | "chart" | "interactive_sim" | "data_viz" | "game" | "mockup";
 
 export interface VisualizerGeneration {
   prompt_version: string;

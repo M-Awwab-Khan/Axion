@@ -12,10 +12,14 @@ const MONO = "font-mono text-xs";
 
 const components: Components = {
   h1: ({ children }) => (
-    <h1 className={`mb-2 text-xl font-extrabold leading-tight ${T}`}>{children}</h1>
+    <h1 className={`mb-2 text-xl font-extrabold leading-tight ${T}`}>
+      {children}
+    </h1>
   ),
   h2: ({ children }) => (
-    <h2 className={`mb-1.5 text-lg font-bold leading-tight ${T}`}>{children}</h2>
+    <h2 className={`mb-1.5 text-lg font-bold leading-tight ${T}`}>
+      {children}
+    </h2>
   ),
   h3: ({ children }) => (
     <h3 className={`mb-1 text-base font-bold ${T}`}>{children}</h3>
@@ -78,11 +82,11 @@ const components: Components = {
       <table className="w-full border-collapse text-sm">{children}</table>
     </div>
   ),
-  thead: ({ children }) => (
-    <thead className="bg-[#25211b]/5">{children}</thead>
-  ),
+  thead: ({ children }) => <thead className="bg-[#25211b]/5">{children}</thead>,
   th: ({ children }) => (
-    <th className={`border border-[#25211b]/20 px-2.5 py-1.5 text-left text-xs font-bold ${T}`}>
+    <th
+      className={`border border-[#25211b]/20 px-2.5 py-1.5 text-left text-xs font-bold ${T}`}
+    >
       {children}
     </th>
   ),

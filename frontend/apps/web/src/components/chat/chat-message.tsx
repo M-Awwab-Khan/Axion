@@ -24,12 +24,16 @@ function citationLocationLabel(citation: Citation): string {
  * several chunks from the same file otherwise render as a wall of
  * near-duplicate pills. Section/page labels move into the tooltip. */
 function groupCitationsByDocument(citations: Citation[]) {
-  const byDocument = new Map<string, { filename: string; locations: string[] }>();
+  const byDocument = new Map<
+    string,
+    { filename: string; locations: string[] }
+  >();
   for (const citation of citations) {
     const existing = byDocument.get(citation.document_id);
     const location = citationLocationLabel(citation);
     if (existing) {
-      if (location && !existing.locations.includes(location)) existing.locations.push(location);
+      if (location && !existing.locations.includes(location))
+        existing.locations.push(location);
     } else {
       byDocument.set(citation.document_id, {
         filename: citation.filename,
@@ -37,7 +41,10 @@ function groupCitationsByDocument(citations: Citation[]) {
       });
     }
   }
-  return Array.from(byDocument.entries()).map(([documentId, group]) => ({ documentId, ...group }));
+  return Array.from(byDocument.entries()).map(([documentId, group]) => ({
+    documentId,
+    ...group,
+  }));
 }
 
 function chatMarkdownComponents(isUser: boolean): Components {
@@ -45,17 +52,29 @@ function chatMarkdownComponents(isUser: boolean): Components {
   const muted = isUser ? "text-white/80" : "text-[#7a6b5c]";
   return {
     p: ({ children }) => <p className={`mb-2 last:mb-0 ${text}`}>{children}</p>,
-    strong: ({ children }) => <strong className={`font-extrabold ${text}`}>{children}</strong>,
+    strong: ({ children }) => (
+      <strong className={`font-extrabold ${text}`}>{children}</strong>
+    ),
     em: ({ children }) => <em className="italic">{children}</em>,
-    ul: ({ children }) => <ul className={`mb-2 list-disc pl-5 ${text}`}>{children}</ul>,
-    ol: ({ children }) => <ol className={`mb-2 list-decimal pl-5 ${text}`}>{children}</ol>,
-    li: ({ children }) => <li className="mb-0.5 leading-relaxed">{children}</li>,
+    ul: ({ children }) => (
+      <ul className={`mb-2 list-disc pl-5 ${text}`}>{children}</ul>
+    ),
+    ol: ({ children }) => (
+      <ol className={`mb-2 list-decimal pl-5 ${text}`}>{children}</ol>
+    ),
+    li: ({ children }) => (
+      <li className="mb-0.5 leading-relaxed">{children}</li>
+    ),
     a: ({ href, children }) => (
       <a
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className={isUser ? "underline underline-offset-2" : "text-[#4078f2] underline underline-offset-2"}
+        className={
+          isUser
+            ? "underline underline-offset-2"
+            : "text-[#4078f2] underline underline-offset-2"
+        }
       >
         {children}
       </a>
@@ -90,12 +109,22 @@ function chatMarkdownComponents(isUser: boolean): Components {
       </pre>
     ),
     blockquote: ({ children }) => (
-      <blockquote className={`mb-2 border-l-4 pl-3 italic ${muted}`}>{children}</blockquote>
+      <blockquote className={`mb-2 border-l-4 pl-3 italic ${muted}`}>
+        {children}
+      </blockquote>
     ),
   };
 }
 
-export default function ChatMessageView({ message, onExport, onFollowUp }: { message: ChatMessage; onExport?: () => void; onFollowUp?: (text: string) => void }) {
+export default function ChatMessageView({
+  message,
+  onExport,
+  onFollowUp,
+}: {
+  message: ChatMessage;
+  onExport?: () => void;
+  onFollowUp?: (text: string) => void;
+}) {
   const reduceMotion = useReducedMotion();
   const isUser = message.role === "user";
 
@@ -122,8 +151,22 @@ export default function ChatMessageView({ message, onExport, onFollowUp }: { mes
         {!isUser && (
           <>
             <div className="mt-3 flex gap-2 opacity-70 transition hover:opacity-100">
-              <button onClick={() => void navigator.clipboard.writeText(message.content)} className="rounded-md p-1 hover:bg-[#fff7df]" aria-label="Copy response"><Copy className="size-3.5" /></button>
-              <button onClick={onExport} className="rounded-md p-1 hover:bg-[#fff7df]" aria-label="Add response to canvas"><FilePlus2 className="size-3.5" /></button>
+              <button
+                onClick={() =>
+                  void navigator.clipboard.writeText(message.content)
+                }
+                className="rounded-md p-1 hover:bg-[#fff7df]"
+                aria-label="Copy response"
+              >
+                <Copy className="size-3.5" />
+              </button>
+              <button
+                onClick={onExport}
+                className="rounded-md p-1 hover:bg-[#fff7df]"
+                aria-label="Add response to canvas"
+              >
+                <FilePlus2 className="size-3.5" />
+              </button>
             </div>
             {message.citations?.length ? (
               <div className="mt-3 border-t border-[#25211b]/10 pt-3">
@@ -149,7 +192,20 @@ export default function ChatMessageView({ message, onExport, onFollowUp }: { mes
                 </div>
               </div>
             ) : null}
-            {message.followUps?.length ? <div className="mt-4 space-y-1 border-t border-[#25211b]/10 pt-3">{message.followUps.map((followUp) => <button key={followUp} onClick={() => onFollowUp?.(followUp)} className="flex w-full items-start gap-2 rounded-lg px-1 py-1 text-left text-sm font-semibold leading-snug text-[#25211b] transition hover:cursor-pointer hover:text-[#7c5cff]"><CornerDownRight className="mt-0.5 size-4 shrink-0" /><span>{followUp}</span></button>)}</div> : null}
+            {message.followUps?.length ? (
+              <div className="mt-4 space-y-1 border-t border-[#25211b]/10 pt-3">
+                {message.followUps.map((followUp) => (
+                  <button
+                    key={followUp}
+                    onClick={() => onFollowUp?.(followUp)}
+                    className="flex w-full items-start gap-2 rounded-lg px-1 py-1 text-left text-sm font-semibold leading-snug text-[#25211b] transition hover:cursor-pointer hover:text-[#7c5cff]"
+                  >
+                    <CornerDownRight className="mt-0.5 size-4 shrink-0" />
+                    <span>{followUp}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </>
         )}
       </div>

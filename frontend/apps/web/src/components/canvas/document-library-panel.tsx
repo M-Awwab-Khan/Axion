@@ -1,7 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, FileText, Library, Search, Trash2, Upload, X } from "lucide-react";
+import {
+  CheckCircle2,
+  FileText,
+  Library,
+  Search,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -18,10 +26,14 @@ type Props = {
   onAddToCanvas: (documents: DocumentAsset[]) => void;
 };
 
-const ACCEPTED_DOCUMENT_TYPES = "application/pdf,text/markdown,text/plain,.pdf,.md,.markdown,.txt";
+const ACCEPTED_DOCUMENT_TYPES =
+  "application/pdf,text/markdown,text/plain,.pdf,.md,.markdown,.txt";
 const POLL_INTERVAL_MS = 3000;
 
-export default function DocumentLibraryPanel({ onClose, onAddToCanvas }: Props) {
+export default function DocumentLibraryPanel({
+  onClose,
+  onAddToCanvas,
+}: Props) {
   const [documents, setDocuments] = useState<DocumentAsset[] | null>(null);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -40,7 +52,8 @@ export default function DocumentLibraryPanel({ onClose, onAddToCanvas }: Props) 
 
   // Poll while anything visible is still processing, so status/badges update live.
   useEffect(() => {
-    if (!documents?.some((doc) => !isTerminalDocumentStatus(doc.status))) return;
+    if (!documents?.some((doc) => !isTerminalDocumentStatus(doc.status)))
+      return;
     const timer = setTimeout(refresh, POLL_INTERVAL_MS);
     return () => clearTimeout(timer);
   }, [documents, refresh]);
@@ -63,10 +76,17 @@ export default function DocumentLibraryPanel({ onClose, onAddToCanvas }: Props) 
   };
 
   const handleDelete = async (doc: DocumentAsset) => {
-    if (!window.confirm(`Delete "${doc.filename}" from your library? This also removes it from any chats currently using it.`)) return;
+    if (
+      !window.confirm(
+        `Delete "${doc.filename}" from your library? This also removes it from any chats currently using it.`,
+      )
+    )
+      return;
     try {
       await deleteDocumentApi(doc.id);
-      setDocuments((current) => current?.filter((d) => d.id !== doc.id) ?? null);
+      setDocuments(
+        (current) => current?.filter((d) => d.id !== doc.id) ?? null,
+      );
       setSelected((current) => {
         const next = new Set(current);
         next.delete(doc.id);
@@ -105,7 +125,9 @@ export default function DocumentLibraryPanel({ onClose, onAddToCanvas }: Props) 
         <div className="flex items-center gap-2">
           <Library className="size-5 text-[#7c5cff]" />
           <div>
-            <h2 className="text-lg font-black text-[#25211b]">Document library</h2>
+            <h2 className="text-lg font-black text-[#25211b]">
+              Document library
+            </h2>
             <p className="text-xs font-medium text-[#62594b]">
               Your uploaded PDFs, Markdown, and text files
             </p>
@@ -144,7 +166,8 @@ export default function DocumentLibraryPanel({ onClose, onAddToCanvas }: Props) 
           accept={ACCEPTED_DOCUMENT_TYPES}
           className="hidden"
           onChange={(event) => {
-            if (event.target.files?.length) void handleUpload(event.target.files);
+            if (event.target.files?.length)
+              void handleUpload(event.target.files);
             event.target.value = "";
           }}
         />
@@ -156,7 +179,9 @@ export default function DocumentLibraryPanel({ onClose, onAddToCanvas }: Props) 
         </div>
       ) : filtered.length === 0 ? (
         <div className="grid min-h-40 place-items-center rounded-2xl bg-white text-sm font-semibold text-[#62594b]">
-          {documents.length === 0 ? "No documents yet — upload a PDF, Markdown, or text file." : "No documents match your search."}
+          {documents.length === 0
+            ? "No documents yet — upload a PDF, Markdown, or text file."
+            : "No documents match your search."}
         </div>
       ) : (
         <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto pr-1">
@@ -169,16 +194,25 @@ export default function DocumentLibraryPanel({ onClose, onAddToCanvas }: Props) 
               >
                 <button
                   onClick={() => toggleSelected(doc.id)}
-                  aria-label={isSelected ? `Deselect ${doc.filename}` : `Select ${doc.filename}`}
+                  aria-label={
+                    isSelected
+                      ? `Deselect ${doc.filename}`
+                      : `Select ${doc.filename}`
+                  }
                   className={`grid size-6 shrink-0 place-items-center rounded-md ring-2 ${isSelected ? "bg-[#7c5cff] ring-[#7c5cff]" : "ring-[#25211b]/20"}`}
                 >
                   {isSelected && <CheckCircle2 className="size-4 text-white" />}
                 </button>
                 <FileText className="size-4 shrink-0 text-[#7a6b5c]" />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-bold text-[#25211b]">{doc.filename}</div>
+                  <div className="truncate text-sm font-bold text-[#25211b]">
+                    {doc.filename}
+                  </div>
                   <div className="flex items-center gap-1 text-xs font-medium text-[#7a6b5c]">
-                    <DocumentStatusIcon status={doc.status} className="size-2.5" />
+                    <DocumentStatusIcon
+                      status={doc.status}
+                      className="size-2.5"
+                    />
                     {documentStatusLabel(doc.status, doc.error_message)}
                   </div>
                 </div>
@@ -197,7 +231,9 @@ export default function DocumentLibraryPanel({ onClose, onAddToCanvas }: Props) 
 
       <div className="mt-3 flex items-center justify-between border-t border-[#25211b]/10 pt-3">
         <span className="text-xs font-semibold text-[#62594b]">
-          {selected.size ? `${selected.size} selected` : "Select documents to add to the canvas"}
+          {selected.size
+            ? `${selected.size} selected`
+            : "Select documents to add to the canvas"}
         </span>
         <button
           onClick={handleAddSelectedToCanvas}

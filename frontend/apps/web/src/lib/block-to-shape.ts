@@ -31,7 +31,12 @@ function contentToProps(
     case "text":
       return { text: content.text, w, h };
     case "image":
-      return { image_url: content.image_url, alt: content.alt_text ?? "", w, h };
+      return {
+        image_url: content.image_url,
+        alt: content.alt_text ?? "",
+        w,
+        h,
+      };
     case "video":
       return { video_url: content.video_url, title: content.title, w, h };
     case "pdf":
@@ -98,7 +103,9 @@ export function shapeToTldrawContent(
  * Extract a tldraw asset from a block's content, if present.
  * Returns a store-compatible record that can be passed to `editor.store.put()`.
  */
-export function extractBlockAsset(block: CanvasBlock): Record<string, unknown> | null {
+export function extractBlockAsset(
+  block: CanvasBlock,
+): Record<string, unknown> | null {
   if (block.type !== "tldraw_shape") return null;
   const c = block.content as TldrawShapeContent;
   if (!c.asset) return null;
@@ -111,7 +118,9 @@ export function extractBlockAsset(block: CanvasBlock): Record<string, unknown> |
   };
 }
 
-export function extractBlockArrowBindings(block: CanvasBlock): TldrawArrowBinding[] {
+export function extractBlockArrowBindings(
+  block: CanvasBlock,
+): TldrawArrowBinding[] {
   if (block.type !== "tldraw_shape") return [];
   const c = block.content as TldrawShapeContent;
   return c.tldraw_type === "arrow" ? (c.bindings ?? []) : [];
@@ -174,8 +183,6 @@ export function shapePropsToContent(
       return null;
   }
 }
-
-
 
 /** A readable display name for a block — used in shape `meta.name`. */
 export function blockDisplayName(block: CanvasBlock): string {

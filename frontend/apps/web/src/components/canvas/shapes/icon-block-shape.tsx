@@ -62,7 +62,11 @@ export class IconBlockShapeUtil extends BaseBoxShapeUtil<any> {
         style={{ width: w, height: h, background, color, pointerEvents: "all" }}
       >
         <IconRenderer iconId={icon_id} size={iconSize} strokeWidth={2.2} />
-        {label ? <div className="mt-2 max-w-full truncate text-xs font-semibold">{label}</div> : null}
+        {label ? (
+          <div className="mt-2 max-w-full truncate text-xs font-semibold">
+            {label}
+          </div>
+        ) : null}
       </HTMLContainer>
     );
   }

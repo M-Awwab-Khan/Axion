@@ -10,7 +10,15 @@ export const inputCls =
   "h-12 rounded-2xl border-2 border-[#25211b] bg-[#fff7df] px-4 font-sans text-base font-bold shadow-[0_4px_0_#25211b] focus:border-[#7c5cff] focus:shadow-[0_4px_0_#7c5cff]";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function FormField({ label, field, children }: { label: string; field: any; children: React.ReactNode }) {
+export function FormField({
+  label,
+  field,
+  children,
+}: {
+  label: string;
+  field: any;
+  children: React.ReactNode;
+}) {
   return (
     <div className="space-y-2">
       <Label htmlFor={field.name} className="font-black text-[#25211b]">
@@ -39,7 +47,9 @@ export function EmailField({ form }: { form: any }) {
             autoComplete="email"
             value={field.state.value}
             onBlur={field.handleBlur}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => field.handleChange(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+              field.handleChange(e.target.value)
+            }
             className={inputCls}
           />
         </FormField>
@@ -61,7 +71,9 @@ export function PasswordField({ form }: { form: any }) {
             autoComplete="current-password"
             value={field.state.value}
             onBlur={field.handleBlur}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => field.handleChange(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+              field.handleChange(e.target.value)
+            }
             className={inputCls}
           />
         </FormField>

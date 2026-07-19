@@ -20,12 +20,7 @@ export type AgentGeoKind =
   | "oval";
 
 export type AgentAlignment =
-  | "left"
-  | "right"
-  | "top"
-  | "bottom"
-  | "center-horizontal"
-  | "center-vertical";
+  "left" | "right" | "top" | "bottom" | "center-horizontal" | "center-vertical";
 
 export type AgentDirection = "horizontal" | "vertical";
 
@@ -236,7 +231,10 @@ export type AgentReviewRequestEvent = {
   event: "review_request";
   data: { reason: string; message: string; viewport?: AgentViewport | null };
 };
-export type AgentReviewDoneEvent = { event: "review_done"; data: { message?: string } };
+export type AgentReviewDoneEvent = {
+  event: "review_done";
+  data: { message?: string };
+};
 export type AgentErrorEvent = { event: "error"; data: { message: string } };
 export type AgentDoneEvent = { event: "done"; data: Record<string, never> };
 

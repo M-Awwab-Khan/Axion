@@ -41,11 +41,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${geistSans.variable} ${geistMono.variable} ${baloo.variable} ${nunito.variable} antialiased`}>
+      <body
+        className={`${geistSans.variable} ${geistMono.variable} ${baloo.variable} ${nunito.variable} antialiased`}
+      >
         <Providers>
-          <div className="min-h-svh">
-            {children}
-          </div>
+          <div className="min-h-svh">{children}</div>
         </Providers>
       </body>
     </html>

@@ -2,12 +2,7 @@
 
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import {
-  BaseBoxShapeUtil,
-  HTMLContainer,
-  Rectangle2d,
-  T,
-} from "tldraw";
+import { BaseBoxShapeUtil, HTMLContainer, Rectangle2d, T } from "tldraw";
 import "./registry";
 
 export type QuizBlockShape = {
@@ -111,12 +106,15 @@ function QuizView({ shape }: { shape: QuizBlockShape }) {
       </div>
 
       <div className="flex flex-1 flex-col gap-3 p-3">
-        <p className="text-sm font-bold leading-snug text-[#25211b]">{question.question}</p>
+        <p className="text-sm font-bold leading-snug text-[#25211b]">
+          {question.question}
+        </p>
         <div className="flex flex-1 flex-col gap-1.5">
           {question.options.map((opt, oi) => {
             const isPicked = picked === oi;
             const isCorrect = oi === question.correct_index;
-            let cls = "border-2 border-[#25211b]/20 bg-[#fff7df] text-[#25211b]";
+            let cls =
+              "border-2 border-[#25211b]/20 bg-[#fff7df] text-[#25211b]";
             if (answered && isCorrect) {
               cls = "border-2 border-[#25211b] bg-[#b8f7d4] text-[#25211b]";
             } else if (answered && isPicked && !isCorrect) {

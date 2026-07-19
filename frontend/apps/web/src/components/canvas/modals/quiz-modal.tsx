@@ -35,8 +35,7 @@ export default function QuizModal({ onClose, onConfirm }: Props) {
       prev.map((q, idx) => (idx === qi ? { ...q, correct_index: oi } : q)),
     );
 
-  const addQuestion = () =>
-    setQuestions((prev) => [...prev, emptyQuestion()]);
+  const addQuestion = () => setQuestions((prev) => [...prev, emptyQuestion()]);
 
   const removeQuestion = (i: number) =>
     setQuestions((prev) => prev.filter((_, idx) => idx !== i));

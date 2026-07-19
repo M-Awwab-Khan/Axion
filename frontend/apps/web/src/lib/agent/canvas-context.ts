@@ -24,7 +24,10 @@ const TEXT_PREVIEW_MAX_LENGTH = 120;
 /** Shapes whose `props.richText` is meaningful enough to summarize for the agent. */
 const RICH_TEXT_SHAPE_TYPES = new Set(["geo", "text", "note"]);
 
-function extractTextPreview(editor: Editor, shape: TLShape): string | undefined {
+function extractTextPreview(
+  editor: Editor,
+  shape: TLShape,
+): string | undefined {
   if (!RICH_TEXT_SHAPE_TYPES.has(shape.type)) return undefined;
   const richText = (shape.props as Record<string, unknown>).richText;
   if (!richText) return undefined;
@@ -54,7 +57,10 @@ export function serializeShapesForAgent(
   const selectedSet = new Set(selectedIds);
   const selected = shapes.filter((shape) => selectedSet.has(shape.id));
   const remaining = shapes.filter((shape) => !selectedSet.has(shape.id));
-  const prioritized = [...selected, ...remaining.slice(-Math.max(0, maxShapes - selected.length))];
+  const prioritized = [
+    ...selected,
+    ...remaining.slice(-Math.max(0, maxShapes - selected.length)),
+  ];
 
   return prioritized.map((shape) => {
     const props = shape.props as Record<string, unknown>;
@@ -69,7 +75,9 @@ export function serializeShapesForAgent(
         ...(typeof props.w === "number" ? { w: props.w } : {}),
         ...(typeof props.h === "number" ? { h: props.h } : {}),
         ...(iconId ? { icon_id: iconId } : {}),
-        ...(typeof props.label === "string" && props.label ? { label: props.label } : {}),
+        ...(typeof props.label === "string" && props.label
+          ? { label: props.label }
+          : {}),
         ...(icon ? { category: icon.category } : {}),
         ...(typeof props.color === "string" ? { color: props.color } : {}),
       };
@@ -94,7 +102,9 @@ export function serializeViewportForAgent(editor: Editor): AgentViewport {
   return { x: bounds.x, y: bounds.y, w: bounds.w, h: bounds.h };
 }
 
-export function serializeSelectionManifest(editor: Editor): CanvasSelectionItem[] {
+export function serializeSelectionManifest(
+  editor: Editor,
+): CanvasSelectionItem[] {
   return Array.from(editor.getSelectedShapeIds())
     .flatMap((shapeId, order) => {
       const shape = editor.getShape(shapeId);
@@ -104,7 +114,9 @@ export function serializeSelectionManifest(editor: Editor): CanvasSelectionItem[
       return [
         {
           shape_id: shape.id,
-          ...(typeof meta.blockId === "string" ? { block_id: meta.blockId } : {}),
+          ...(typeof meta.blockId === "string"
+            ? { block_id: meta.blockId }
+            : {}),
           client_kind: typeof meta.kind === "string" ? meta.kind : shape.type,
           bounds: { x: bounds.x, y: bounds.y, w: bounds.w, h: bounds.h },
           order,
@@ -160,7 +172,9 @@ export function detectAgentLints(editor: Editor): AgentLint[] {
   return lints.slice(0, 20);
 }
 
-export async function captureAgentScreenshot(editor: Editor): Promise<string | undefined> {
+export async function captureAgentScreenshot(
+  editor: Editor,
+): Promise<string | undefined> {
   const bounds = editor.getViewportPageBounds();
   const shapes = editor.getCurrentPageShapesSorted().filter((shape) => {
     if (isUnsafeForScreenshotExport(shape)) return false;
@@ -204,12 +218,19 @@ export async function buildAgentPromptRequest(
   return {
     message,
     history,
-    shapes: serializeShapesForAgent(editor, 60, selection.map((item) => item.shape_id)),
+    shapes: serializeShapesForAgent(
+      editor,
+      60,
+      selection.map((item) => item.shape_id),
+    ),
     todos,
     viewport: serializeViewportForAgent(editor),
     context: {
       selection,
-      canvas_shape_ids: Array.from(editor.getCurrentPageShapeIds()).slice(0, 48),
+      canvas_shape_ids: Array.from(editor.getCurrentPageShapeIds()).slice(
+        0,
+        48,
+      ),
     },
     editable_shape_ids: options.editableShapeIds ?? [],
     lints: detectAgentLints(editor),

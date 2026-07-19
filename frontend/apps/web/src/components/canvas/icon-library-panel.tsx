@@ -26,7 +26,9 @@ export default function IconLibraryPanel({ onClose, onSelect }: Props) {
       <div className="mb-3 flex items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-black text-[#25211b]">Icon library</h2>
-          <p className="text-xs font-medium text-[#62594b]">Open generic icons for diagrams</p>
+          <p className="text-xs font-medium text-[#62594b]">
+            Open generic icons for diagrams
+          </p>
         </div>
         <button
           onClick={onClose}
@@ -61,7 +63,9 @@ export default function IconLibraryPanel({ onClose, onSelect }: Props) {
             key={item.id}
             onClick={() => setCategory(item.id)}
             className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ring-2 ring-[#25211b] ${
-              category === item.id ? "bg-[#25211b] text-white" : "bg-white text-[#25211b]"
+              category === item.id
+                ? "bg-[#25211b] text-white"
+                : "bg-white text-[#25211b]"
             }`}
           >
             {item.label}

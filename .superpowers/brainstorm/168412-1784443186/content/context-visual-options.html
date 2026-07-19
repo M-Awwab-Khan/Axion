@@ -1,0 +1,38 @@
+<h2>A better way to show "ask in context"</h2>
+<p class="subtitle">The current mockup is a miniature app screen with competing cards. These alternatives explain the same idea as one clear relationship.</p>
+
+<div class="cards">
+  <div class="card" data-choice="relay" onclick="toggleSelect(this)">
+    <div class="card-image" style="background:#fff6df;padding:24px;min-height:280px">
+      <div style="display:grid;grid-template-columns:1fr 42px 1.2fr;align-items:center;gap:10px;height:100%">
+        <div style="display:grid;gap:10px">
+          <div style="border:2px solid #24211c;border-radius:14px;background:#ffe38a;padding:12px;font-weight:700">Lecture notes<br><small style="font-weight:500">Selected</small></div>
+          <div style="border:2px solid #7c5cff;border-radius:14px;background:#b8f7d4;padding:12px;font-weight:700">Lab diagram<br><small style="font-weight:500">Selected</small></div>
+          <div style="border:2px solid #24211c;border-radius:14px;background:#bfeaff;padding:12px;font-weight:700">Cell transport.pdf<br><small style="font-weight:500">Attached</small></div>
+        </div>
+        <div style="font-size:34px;text-align:center;color:#7c5cff">→</div>
+        <div style="border:2px solid #24211c;border-radius:22px;background:#25211b;color:white;padding:18px">
+          <div style="font-size:12px;color:#ffe38a;font-weight:700">ASK AXION</div>
+          <div style="font-size:19px;font-weight:800;margin-top:10px">Why is question 2 correct?</div>
+          <div style="background:#fff;border-radius:14px;color:#25211b;padding:12px;margin-top:16px;font-size:13px;font-weight:600">It follows the concentration gradient shown here.<br><span style="color:#7c5cff;font-size:11px">Cell transport.pdf · p. 4</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body"><h3>Context relay</h3><p>Three sources visibly converge on one question and one grounded answer. Best for making selection + attachment behavior obvious at a glance.</p></div>
+  </div>
+
+  <div class="card" data-choice="path" onclick="toggleSelect(this)">
+    <div class="card-image" style="background:#fff6df;padding:24px;min-height:280px">
+      <div style="display:grid;gap:12px;height:100%;align-content:center">
+        <div style="display:flex;gap:8px"><div style="flex:1;border:2px solid #24211c;border-radius:12px;background:#ffe38a;padding:12px;font-weight:700">Notes</div><div style="flex:1;border:2px solid #7c5cff;border-radius:12px;background:#b8f7d4;padding:12px;font-weight:700">Diagram</div><div style="flex:1;border:2px solid #24211c;border-radius:12px;background:#bfeaff;padding:12px;font-weight:700">PDF</div></div>
+        <div style="text-align:center;font-size:28px;color:#7c5cff">↓</div>
+        <div style="border:2px solid #24211c;border-radius:16px;background:#25211b;color:white;padding:14px;text-align:center;font-weight:800">Ask about what is selected</div>
+        <div style="text-align:center;font-size:28px;color:#7c5cff">↓</div>
+        <div style="display:flex;gap:10px"><div style="flex:1;border:2px solid #24211c;border-radius:14px;background:#ffc4df;padding:12px;font-weight:700">Cited answer</div><div style="flex:1;border:2px solid #24211c;border-radius:14px;background:#7c5cff;color:white;padding:12px;font-weight:700">Quiz</div></div>
+      </div>
+    </div>
+    <div class="card-body"><h3>Study path</h3><p>A compact before-and-after flow: source material becomes a question, then a cited answer or study output. More conceptual and less like product UI.</p></div>
+  </div>
+</div>
+
+<p class="subtitle">Click the direction you prefer. I recommend <strong>Context relay</strong> because it makes the selected/attached relationship concrete without turning the hero into a fake application screen.</p>

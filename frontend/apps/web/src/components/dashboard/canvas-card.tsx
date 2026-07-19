@@ -15,7 +15,12 @@ type Props = {
   onDelete: (id: string) => void;
 };
 
-export default function CanvasCard({ canvas, index, onRename, onDelete }: Props) {
+export default function CanvasCard({
+  canvas,
+  index,
+  onRename,
+  onDelete,
+}: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
   const [draftName, setDraftName] = useState(canvas.name);
@@ -73,7 +78,10 @@ export default function CanvasCard({ canvas, index, onRename, onDelete }: Props)
               onBlur={commitRename}
               onKeyDown={(e) => {
                 if (e.key === "Enter") commitRename();
-                if (e.key === "Escape") { setDraftName(canvas.name); setIsRenaming(false); }
+                if (e.key === "Escape") {
+                  setDraftName(canvas.name);
+                  setIsRenaming(false);
+                }
               }}
               className="flex-1 rounded-lg border-2 border-[#7c5cff] bg-[#fff7df] px-2 py-0.5 font-display text-xl font-black text-[#25211b] outline-none"
             />
@@ -86,7 +94,10 @@ export default function CanvasCard({ canvas, index, onRename, onDelete }: Props)
           {/* Options menu */}
           <div ref={menuRef} className="relative shrink-0">
             <button
-              onClick={() => { setMenuOpen((v) => !v); setConfirmDelete(false); }}
+              onClick={() => {
+                setMenuOpen((v) => !v);
+                setConfirmDelete(false);
+              }}
               className="grid size-8 place-items-center rounded-xl text-[#7a6b5c] opacity-0 transition hover:bg-[#25211b]/8 group-hover:opacity-100"
               aria-label="Canvas options"
             >
@@ -96,7 +107,10 @@ export default function CanvasCard({ canvas, index, onRename, onDelete }: Props)
             {menuOpen && (
               <div className="absolute right-0 top-9 z-20 min-w-[9rem] overflow-hidden rounded-2xl border-2 border-[#25211b] bg-white shadow-[0_6px_0_#25211b]">
                 <button
-                  onClick={() => { setIsRenaming(true); setMenuOpen(false); }}
+                  onClick={() => {
+                    setIsRenaming(true);
+                    setMenuOpen(false);
+                  }}
                   className="flex w-full items-center gap-2 px-4 py-2.5 text-sm font-bold text-[#25211b] hover:bg-[#fff7df]"
                 >
                   <Pencil className="size-3.5" /> Rename

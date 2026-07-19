@@ -2,12 +2,7 @@
 
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import {
-  BaseBoxShapeUtil,
-  HTMLContainer,
-  Rectangle2d,
-  T,
-} from "tldraw";
+import { BaseBoxShapeUtil, HTMLContainer, Rectangle2d, T } from "tldraw";
 import "./registry";
 
 export type FlashcardSetBlockShape = {
@@ -39,9 +34,7 @@ export class FlashcardSetBlockShapeUtil extends BaseBoxShapeUtil<any> {
 
   override getDefaultProps(): FlashcardSetBlockShape["props"] {
     return {
-      cards: [
-        { front: "Front", back: "Back" },
-      ],
+      cards: [{ front: "Front", back: "Back" }],
       w: 320,
       h: 220,
     };

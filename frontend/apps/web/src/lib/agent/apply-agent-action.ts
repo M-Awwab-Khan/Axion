@@ -37,14 +37,31 @@ const ALLOWED_COLORS: readonly string[] = [
   "red",
   "white",
 ];
-const ALLOWED_FILLS: readonly string[] = ["none", "semi", "solid", "pattern", "fill", "lined-fill"];
+const ALLOWED_FILLS: readonly string[] = [
+  "none",
+  "semi",
+  "solid",
+  "pattern",
+  "fill",
+  "lined-fill",
+];
 
-function asColor(color: string | undefined, fallback: TLDefaultColorStyle): TLDefaultColorStyle {
-  return color && ALLOWED_COLORS.includes(color) ? (color as TLDefaultColorStyle) : fallback;
+function asColor(
+  color: string | undefined,
+  fallback: TLDefaultColorStyle,
+): TLDefaultColorStyle {
+  return color && ALLOWED_COLORS.includes(color)
+    ? (color as TLDefaultColorStyle)
+    : fallback;
 }
 
-function asFill(fill: string | undefined, fallback: TLDefaultFillStyle): TLDefaultFillStyle {
-  return fill && ALLOWED_FILLS.includes(fill) ? (fill as TLDefaultFillStyle) : fallback;
+function asFill(
+  fill: string | undefined,
+  fallback: TLDefaultFillStyle,
+): TLDefaultFillStyle {
+  return fill && ALLOWED_FILLS.includes(fill)
+    ? (fill as TLDefaultFillStyle)
+    : fallback;
 }
 
 const X_BOUND = 50000;
@@ -64,7 +81,11 @@ function resolveId(idMap: Map<string, TLShapeId>, id: string): TLShapeId {
   return idMap.get(id) ?? (id as TLShapeId);
 }
 
-function shapeExists(editor: Editor, idMap: Map<string, TLShapeId>, id: string): boolean {
+function shapeExists(
+  editor: Editor,
+  idMap: Map<string, TLShapeId>,
+  id: string,
+): boolean {
   return editor.getShape(resolveId(idMap, id)) != null;
 }
 
@@ -86,10 +107,17 @@ export function sanitizeAgentAction(
       // x/y are required unless this is a fully-bound arrow (position comes
       // from the binding, not x/y) — mirrors the backend's model_validator.
       const isFullyBoundArrow =
-        action.shape_type === "arrow" && Boolean(action.from_shape_id) && Boolean(action.to_shape_id);
-      if (!isFullyBoundArrow && (action.x == null || action.y == null)) return null;
+        action.shape_type === "arrow" &&
+        Boolean(action.from_shape_id) &&
+        Boolean(action.to_shape_id);
+      if (!isFullyBoundArrow && (action.x == null || action.y == null))
+        return null;
 
-      if (action.shape_type === "geo" && action.geo && !ALLOWED_GEO_KINDS.includes(action.geo)) {
+      if (
+        action.shape_type === "geo" &&
+        action.geo &&
+        !ALLOWED_GEO_KINDS.includes(action.geo)
+      ) {
         action = { ...action, geo: "rectangle" };
       }
       return {
@@ -98,7 +126,10 @@ export function sanitizeAgentAction(
         y: action.y != null ? clamp(action.y, -X_BOUND, X_BOUND) : action.y,
         w: action.w != null ? clamp(action.w, MIN_SIZE, MAX_SIZE) : action.w,
         h: action.h != null ? clamp(action.h, MIN_SIZE, MAX_SIZE) : action.h,
-        text: action.text != null ? action.text.slice(0, MAX_TEXT_LENGTH) : action.text,
+        text:
+          action.text != null
+            ? action.text.slice(0, MAX_TEXT_LENGTH)
+            : action.text,
       };
     }
     case "update": {
@@ -109,7 +140,10 @@ export function sanitizeAgentAction(
         y: action.y != null ? clamp(action.y, -X_BOUND, X_BOUND) : action.y,
         w: action.w != null ? clamp(action.w, MIN_SIZE, MAX_SIZE) : action.w,
         h: action.h != null ? clamp(action.h, MIN_SIZE, MAX_SIZE) : action.h,
-        text: action.text != null ? action.text.slice(0, MAX_TEXT_LENGTH) : action.text,
+        text:
+          action.text != null
+            ? action.text.slice(0, MAX_TEXT_LENGTH)
+            : action.text,
       };
     }
     case "move": {
@@ -127,16 +161,24 @@ export function sanitizeAgentAction(
     case "message":
       return action.text.trim() ? action : null;
     case "resize": {
-      const shape_ids = action.shape_ids.filter((id) => shapeExists(editor, idMap, id));
+      const shape_ids = action.shape_ids.filter((id) =>
+        shapeExists(editor, idMap, id),
+      );
       if (!shape_ids.length) return null;
-      return { ...action, shape_ids, scale: clamp(action.scale, MIN_SCALE, MAX_SCALE) };
+      return {
+        ...action,
+        shape_ids,
+        scale: clamp(action.scale, MIN_SCALE, MAX_SCALE),
+      };
     }
     case "rotate":
     case "align":
     case "distribute":
     case "stack":
     case "reorder": {
-      const shape_ids = action.shape_ids.filter((id) => shapeExists(editor, idMap, id));
+      const shape_ids = action.shape_ids.filter((id) =>
+        shapeExists(editor, idMap, id),
+      );
       if (!shape_ids.length) return null;
       return { ...action, shape_ids };
     }
@@ -247,13 +289,24 @@ function applyCreate(
       // bindings are visual-only (not persisted — see block-to-shape.ts),
       // every arrow would render stacked on top of the others after a
       // page reload.
-      const fromTarget = resolveBindingTarget(editor, idMap, action.from_shape_id);
+      const fromTarget = resolveBindingTarget(
+        editor,
+        idMap,
+        action.from_shape_id,
+      );
       const toTarget = resolveBindingTarget(editor, idMap, action.to_shape_id);
-      const fromCenter = fromTarget ? editor.getShapePageBounds(fromTarget)?.center : undefined;
-      const toCenter = toTarget ? editor.getShapePageBounds(toTarget)?.center : undefined;
+      const fromCenter = fromTarget
+        ? editor.getShapePageBounds(fromTarget)?.center
+        : undefined;
+      const toCenter = toTarget
+        ? editor.getShapePageBounds(toTarget)?.center
+        : undefined;
 
       const startPoint = fromCenter ?? { x, y };
-      const endPoint = toCenter ?? { x: x + (action.w ?? 100), y: y + (action.h ?? 0) };
+      const endPoint = toCenter ?? {
+        x: x + (action.w ?? 100),
+        y: y + (action.h ?? 0),
+      };
 
       editor.createShape({
         id: realId,
@@ -308,7 +361,8 @@ function applyUpdate(
   if (action.w != null) props.w = action.w;
   if (action.h != null) props.h = action.h;
   if (action.text != null) props.richText = toRichText(action.text);
-  if (action.color != null && ALLOWED_COLORS.includes(action.color)) props.color = action.color;
+  if (action.color != null && ALLOWED_COLORS.includes(action.color))
+    props.color = action.color;
   if (shape.type === "arrow" && action.bend != null) props.bend = action.bend;
 
   editor.updateShape({
@@ -365,7 +419,10 @@ export function applyAgentAction(
     case "message":
       return; // handled by the caller, not the editor
     case "rotate":
-      editor.rotateShapesBy(resolveIds(idMap, action.shape_ids), action.radians);
+      editor.rotateShapesBy(
+        resolveIds(idMap, action.shape_ids),
+        action.radians,
+      );
       return;
     case "resize": {
       const scale = { x: action.scale, y: action.scale };
@@ -378,10 +435,17 @@ export function applyAgentAction(
       editor.alignShapes(resolveIds(idMap, action.shape_ids), action.alignment);
       return;
     case "distribute":
-      editor.distributeShapes(resolveIds(idMap, action.shape_ids), action.direction);
+      editor.distributeShapes(
+        resolveIds(idMap, action.shape_ids),
+        action.direction,
+      );
       return;
     case "stack":
-      editor.stackShapes(resolveIds(idMap, action.shape_ids), action.direction, action.gap);
+      editor.stackShapes(
+        resolveIds(idMap, action.shape_ids),
+        action.direction,
+        action.gap,
+      );
       return;
     case "reorder": {
       const ids = resolveIds(idMap, action.shape_ids);

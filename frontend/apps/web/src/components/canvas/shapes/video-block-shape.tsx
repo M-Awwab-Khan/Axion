@@ -1,12 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  BaseBoxShapeUtil,
-  HTMLContainer,
-  Rectangle2d,
-  T,
-} from "tldraw";
+import { BaseBoxShapeUtil, HTMLContainer, Rectangle2d, T } from "tldraw";
 import "./registry";
 
 export type VideoBlockShape = {

@@ -12,10 +12,7 @@ import type { CanvasBlock } from "@/types/blocks";
  */
 
 export type SocketStatusStage =
-  | "math_understanding"
-  | "sandbox_executor"
-  | "rendering"
-  | "done";
+  "math_understanding" | "sandbox_executor" | "rendering" | "done";
 
 export type SocketStatusMessage = {
   type: "status";
@@ -35,9 +32,7 @@ export type SocketErrorMessage = {
 };
 
 export type SocketServerMessage =
-  | SocketStatusMessage
-  | SocketBlockCreatedMessage
-  | SocketErrorMessage;
+  SocketStatusMessage | SocketBlockCreatedMessage | SocketErrorMessage;
 
 export type SocketConnectionState = "idle" | "running" | "error";
 
@@ -72,13 +67,10 @@ export function useCanvasSocket(canvasId: string): UseCanvasSocketResult {
 
   useEffect(() => () => clearTimers(), [clearTimers]);
 
-  const queue = useCallback(
-    (fn: () => void, delayMs: number) => {
-      const t = setTimeout(fn, delayMs);
-      timers.current.push(t);
-    },
-    [],
-  );
+  const queue = useCallback((fn: () => void, delayMs: number) => {
+    const t = setTimeout(fn, delayMs);
+    timers.current.push(t);
+  }, []);
 
   /** Push a server-sent message through the same handlers a real WS would use. */
   const receive = useCallback((msg: SocketServerMessage) => {
@@ -133,7 +125,10 @@ export function useCanvasSocket(canvasId: string): UseCanvasSocketResult {
             title: `Generated for: ${text.slice(0, 48)}`,
             duration_seconds: 15,
           },
-          position: { x: 200 + Math.random() * 200, y: 200 + Math.random() * 120 },
+          position: {
+            x: 200 + Math.random() * 200,
+            y: 200 + Math.random() * 120,
+          },
           size: { width: 360, height: 240 },
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),

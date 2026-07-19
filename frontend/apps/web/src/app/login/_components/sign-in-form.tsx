@@ -27,7 +27,9 @@ export function SignInForm({
         { email: value.email, password: value.password },
         {
           onSuccess,
-          onError: (e) => { toast.error(e.error.message || e.error.statusText); },
+          onError: (e) => {
+            toast.error(e.error.message || e.error.statusText);
+          },
         },
       );
     },
@@ -36,14 +38,26 @@ export function SignInForm({
 
   return (
     <form
-      onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); form.handleSubmit(); }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        form.handleSubmit();
+      }}
       className="space-y-5"
     >
       <EmailField form={form} />
       <PasswordField form={form} />
-      <form.Subscribe selector={(s) => ({ canSubmit: s.canSubmit, isSubmitting: s.isSubmitting })}>
+      <form.Subscribe
+        selector={(s) => ({
+          canSubmit: s.canSubmit,
+          isSubmitting: s.isSubmitting,
+        })}
+      >
         {({ canSubmit, isSubmitting }) => (
-          <SubmitButton disabled={!canSubmit || isSubmitting || isPending} loading={isSubmitting}>
+          <SubmitButton
+            disabled={!canSubmit || isSubmitting || isPending}
+            loading={isSubmitting}
+          >
             Open my canvas
           </SubmitButton>
         )}

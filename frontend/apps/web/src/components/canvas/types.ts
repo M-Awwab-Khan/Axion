@@ -57,7 +57,8 @@ export type CanvasAttachment = {
   /** Backend block id, mirrored into the shape's `meta`. */
   blockId: string;
   name: string;
-  kind: "text" | "pdf" | "image" | "video" | "diagram" | "quiz" | "flashcard_set";
+  kind:
+    "text" | "pdf" | "image" | "video" | "diagram" | "quiz" | "flashcard_set";
 };
 
 export type DroppedFileKind = "image" | "text" | "pdf";

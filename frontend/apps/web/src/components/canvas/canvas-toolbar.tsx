@@ -41,7 +41,11 @@ function spawn() {
   return { x: 300 + Math.random() * 60, y: 240 + Math.random() * 60 };
 }
 
-async function addBlock(editor: Editor, canvasId: string, input: CreateBlockInput) {
+async function addBlock(
+  editor: Editor,
+  canvasId: string,
+  input: CreateBlockInput,
+) {
   const block = await createBlock(canvasId, input);
   editor.createShape(blockToShape(block));
   editor.select(blockShapeId(block.id) as never);
@@ -84,7 +88,9 @@ export default function CanvasToolbar({ editor, canvasId }: Props) {
       }
     } catch (err) {
       console.error("Failed to add to document library", file.name, err);
-      toast.error(`Added ${file.name} to canvas, but failed to add it to your document library`);
+      toast.error(
+        `Added ${file.name} to canvas, but failed to add it to your document library`,
+      );
     }
   };
 
@@ -192,7 +198,11 @@ export default function CanvasToolbar({ editor, canvasId }: Props) {
           await addBlock(editor, canvasId, {
             type: "pdf",
             source: "user",
-            content: { type: "pdf", file_url: doc.storage_url, filename: doc.filename },
+            content: {
+              type: "pdf",
+              file_url: doc.storage_url,
+              filename: doc.filename,
+            },
             position: p,
             size: { width: 420, height: 540 },
           });
@@ -228,7 +238,10 @@ export default function CanvasToolbar({ editor, canvasId }: Props) {
         color: "#25211b",
         background: "#ffffff",
       },
-      position: { x: bounds.x + bounds.w / 2 - 48, y: bounds.y + bounds.h / 2 - 56 },
+      position: {
+        x: bounds.x + bounds.w / 2 - 48,
+        y: bounds.y + bounds.h / 2 - 56,
+      },
       size: { width: 96, height: 112 },
     });
     toast.success(`Added ${icon.name}`);
@@ -358,12 +371,17 @@ export default function CanvasToolbar({ editor, canvasId }: Props) {
         />
       )}
       {iconLibraryOpen && (
-        <IconLibraryPanel onClose={() => setIconLibraryOpen(false)} onSelect={handleCreateIcon} />
+        <IconLibraryPanel
+          onClose={() => setIconLibraryOpen(false)}
+          onSelect={handleCreateIcon}
+        />
       )}
       {documentLibraryOpen && (
         <DocumentLibraryPanel
           onClose={() => setDocumentLibraryOpen(false)}
-          onAddToCanvas={(documents) => void handleAddDocumentsToCanvas(documents)}
+          onAddToCanvas={(documents) =>
+            void handleAddDocumentsToCanvas(documents)
+          }
         />
       )}
     </>

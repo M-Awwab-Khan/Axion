@@ -67,7 +67,11 @@ function TextBlockView({ shape, editor }: ViewProps) {
   const [isEditing, setIsEditing] = useState(!text);
 
   const updateText = (next: string) =>
-    editor.updateShape({ id: shape.id, type: "text-block", props: { text: next } } as never);
+    editor.updateShape({
+      id: shape.id,
+      type: "text-block",
+      props: { text: next },
+    } as never);
 
   const stopPropagation = (e: React.PointerEvent) => e.stopPropagation();
 
@@ -76,7 +80,10 @@ function TextBlockView({ shape, editor }: ViewProps) {
       className="flex flex-col overflow-hidden rounded-xl border-2 border-[#25211b] bg-white shadow-[0_4px_0_#25211b]"
       style={{ width: w, height: h, pointerEvents: "all" }}
     >
-      <BlockHeader isEditing={isEditing} onToggle={() => setIsEditing((v) => !v)} />
+      <BlockHeader
+        isEditing={isEditing}
+        onToggle={() => setIsEditing((v) => !v)}
+      />
 
       {isEditing ? (
         <textarea
@@ -85,7 +92,9 @@ function TextBlockView({ shape, editor }: ViewProps) {
           placeholder="Write markdown here… (supports **bold**, `code`, $math$, tables)"
           onPointerDown={stopPropagation}
           onChange={(e) => updateText(e.target.value)}
-          onBlur={() => { if (text.trim()) setIsEditing(false); }}
+          onBlur={() => {
+            if (text.trim()) setIsEditing(false);
+          }}
           className="flex-1 resize-none bg-[#fff7df] p-3 font-sans text-sm text-[#25211b] outline-none placeholder:text-[#7a6b5c]"
         />
       ) : (
@@ -97,7 +106,9 @@ function TextBlockView({ shape, editor }: ViewProps) {
           {text.trim() ? (
             <MarkdownContent text={text} />
           ) : (
-            <span className="text-sm text-[#7a6b5c]">Double-click to edit…</span>
+            <span className="text-sm text-[#7a6b5c]">
+              Double-click to edit…
+            </span>
           )}
         </div>
       )}
@@ -118,7 +129,11 @@ function BlockHeader({ isEditing, onToggle }: HeaderProps) {
         title={isEditing ? "Preview" : "Edit"}
         aria-label={isEditing ? "Switch to preview" : "Switch to edit"}
       >
-        {isEditing ? <Eye className="size-3.5" /> : <Pencil className="size-3.5" />}
+        {isEditing ? (
+          <Eye className="size-3.5" />
+        ) : (
+          <Pencil className="size-3.5" />
+        )}
       </button>
     </div>
   );
