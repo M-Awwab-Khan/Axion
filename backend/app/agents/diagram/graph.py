@@ -154,6 +154,10 @@ class DiagramAgent:
             )
         elif valid_count == 0 and not pending_review_request and not finished_review:
             yield AgentStreamEvent(
+                event="todo",
+                data={"id": "t1", "text": "Plan diagram changes", "status": "done"},
+            )
+            yield AgentStreamEvent(
                 event="error", data={"message": "Model returned no valid diagram actions."}
             )
         else:

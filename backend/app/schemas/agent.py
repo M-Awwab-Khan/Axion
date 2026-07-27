@@ -320,8 +320,8 @@ class AgentStreamEvent(BaseModel):
 # first as a `oneOf` of per-action object schemas, then as one flat object
 # with every field from every action as an optional property. Both were
 # unreliable on Gemini/Vertex: `oneOf`/`const` aren't in the OpenAPI 3.0
-# subset Gemini's function calling supports at all (litellm's schema
-# translation drops what it can't map, so the model got a near-empty items
+# subset Gemini's function calling supports at all (unsupported schema fields
+# are dropped before the request reaches the model, so it got a near-empty items
 # schema and emitted bare integers instead of action objects); the flat
 # fallback fixed that but still asked the model to pick the right handful of
 # fields out of ~15 on every single item, which is exactly the kind of

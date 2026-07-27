@@ -311,10 +311,8 @@ with them at query time is not your concern.
 
 - Embeddings are the **Gemini Embedding 2** model
   (https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/embedding-2).
-  Axion does not use `litellm` anywhere — every agent in this codebase is
-  built on LangChain/LangGraph directly (see `backend/app/agents/diagram/llm.py`'s
-  `_model_from_env`, which picks `ChatAnthropic` / `ChatOpenAI` /
-  `ChatGoogleGenerativeAI` by provider prefix). Follow that same convention
+  Axion's agents use native LangChain provider packages through
+  `backend/app/core/llm.py`'s `create_chat_model` factory. Follow that same convention
   here: use LangChain's Google embeddings integration (`langchain-google-genai`'s
   `GoogleGenerativeAIEmbeddings`, or `langchain-google-vertexai`'s
   `VertexAIEmbeddings` if the Gemini Enterprise Agent Platform requires

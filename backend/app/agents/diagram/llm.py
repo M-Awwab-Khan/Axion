@@ -1,55 +1,20 @@
 import json
-import os
 from collections.abc import Iterator
 from functools import lru_cache
 from typing import Any
 
 from agents.diagram.tool_logger import agent_tool_logger
+from core.llm import create_chat_model
 from core.logger import logger
-from google.oauth2 import service_account
-from langchain_anthropic import ChatAnthropic
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
-from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_openai import ChatOpenAI
 from schemas.agent import AGENT_TOOLS, AgentPromptRequest, expand_tool_call
 
-DEFAULT_MODEL = "anthropic/claude-opus-4-8"
-MAX_TOKENS = 32000
 LOG_TRUNCATE = 1200
-
-
-def _model_from_env(model_value: str | None = None, temperature: float = 0):
-    model = model_value or os.getenv("LLM_MODEL", DEFAULT_MODEL)
-    provider, _, model_name = model.partition("/")
-    if provider == "anthropic":
-        return ChatAnthropic(model=model_name, temperature=temperature, max_tokens=MAX_TOKENS)
-    if provider == "openai":
-        return ChatOpenAI(model=model_name, temperature=temperature, max_tokens=MAX_TOKENS)
-    if provider == "gemini":
-        credentials_path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
-        credentials = (
-            service_account.Credentials.from_service_account_file(
-                credentials_path,
-                scopes=["https://www.googleapis.com/auth/cloud-platform"],
-            )
-            if credentials_path
-            else None
-        )
-        return ChatGoogleGenerativeAI(
-            model=model_name,
-            temperature=temperature,
-            max_output_tokens=MAX_TOKENS,
-            credentials=credentials,
-            project=os.getenv("GOOGLE_CLOUD_PROJECT"),
-            location=os.getenv("GOOGLE_CLOUD_LOCATION"),
-            # thinking_level="",
-        )
-    raise RuntimeError(f"Unsupported LLM_MODEL provider for LangChain: {model}")
 
 
 class LangChainActionModel:
     def __init__(self) -> None:
-        self.model = _model_from_env()
+        self.model = create_chat_model()
 
     def stream_actions(self, *, system_prompt: str, body: AgentPromptRequest) -> Iterator[dict]:
         messages = [SystemMessage(content=system_prompt)]
@@ -69,17 +34,38 @@ class LangChainActionModel:
         chunk_buffers: dict[str, dict[str, Any]] = {}
         emitted_chunk_keys: set[str] = set()
         final_tool_calls: list[dict] = []
+        emitted_actions = False
 
         for chunk in model.stream(messages):
             final_tool_calls = getattr(chunk, "tool_calls", None) or final_tool_calls
             for action in _actions_from_tool_call_chunks(chunk, chunk_buffers, emitted_chunk_keys):
+                emitted_actions = True
                 yield action
 
         for call in final_tool_calls:
             key = _tool_call_key(call)
             if key in emitted_chunk_keys:
                 continue
-            yield from _expand_tool_call(call, source="final")
+            for action in _expand_tool_call(call, source="final"):
+                emitted_actions = True
+                yield action
+
+        if emitted_actions:
+            return
+
+        # Some OpenAI-compatible servers omit tool calls from streamed chunks
+        # but include them in the completed response.
+        logger.warning("Diagram model stream had no tool calls; retrying without streaming.")
+        response = model.invoke(messages)
+        fallback_tool_calls = getattr(response, "tool_calls", None) or []
+        if not fallback_tool_calls:
+            content = str(getattr(response, "content", ""))
+            logger.warning(
+                "Diagram model fallback returned no tool calls; content=%r",
+                content[:LOG_TRUNCATE],
+            )
+        for call in fallback_tool_calls:
+            yield from _expand_tool_call(call, source="fallback")
 
 
 def _user_content(body: AgentPromptRequest) -> str | list[dict[str, Any]]:

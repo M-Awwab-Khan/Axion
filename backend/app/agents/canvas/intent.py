@@ -3,7 +3,7 @@ from functools import lru_cache
 from typing import Literal
 
 from agents.canvas.json_output import parse_json_object, response_text
-from agents.diagram.llm import _model_from_env
+from core.llm import create_chat_model
 from core.logger import logger
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field, field_validator
@@ -74,7 +74,7 @@ def _intent_model():
     model_name = os.getenv("CANVAS_INTENT_CLASSIFIER_MODEL") or os.getenv(
         "VISUALIZER_CLASSIFIER_MODEL"
     )
-    return _model_from_env(model_name, temperature=0)
+    return create_chat_model(model_name, temperature=0)
 
 
 def classify_agent_intents(message: str) -> list[CanvasAgentIntent]:

@@ -3,7 +3,7 @@ from functools import lru_cache
 from typing import Literal
 
 from agents.canvas.json_output import parse_json_object, response_text
-from agents.diagram.llm import _model_from_env
+from core.llm import create_chat_model
 from core.logger import logger
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
@@ -44,7 +44,7 @@ class RetrievalDecision(BaseModel):
 @lru_cache(maxsize=1)
 def _router_model():
     model_name = os.getenv("RAG_ROUTER_MODEL") or os.getenv("CANVAS_INTENT_CLASSIFIER_MODEL")
-    return _model_from_env(model_name, temperature=0)
+    return create_chat_model(model_name, temperature=0)
 
 
 def classify_retrieval(

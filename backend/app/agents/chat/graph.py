@@ -2,7 +2,7 @@ from collections.abc import Iterator
 
 from agents.canvas.json_output import parse_json_object, response_text
 from agents.chat.retrieval_router import classify_retrieval
-from agents.diagram.llm import _model_from_env
+from core.llm import create_chat_model
 from core.logger import logger
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from models.document_asset import DocumentAsset
@@ -37,7 +37,7 @@ def _reference_block(context_text: str) -> str:
 
 class ChatAgent:
     def __init__(self) -> None:
-        self.model = _model_from_env()
+        self.model = create_chat_model()
 
     def stream(
         self, body: AgentPromptRequest, *, db: Session | None = None, user_id: str | None = None

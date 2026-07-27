@@ -276,7 +276,11 @@ export default function CanvasWorkspace({ canvasId }: Props) {
       if (title !== "New chat") void patchChatSession(sessionId, title);
       setInput("");
 
-      await sendPrompt(text, history, agentTodos, documentIds, {
+      const currentTodos: AgentTodoItem[] = [];
+      setAgentTodos(currentTodos);
+      setAgentStatus(null);
+
+      await sendPrompt(text, history, currentTodos, documentIds, {
         onAssistantMessage: (assistantText, followUps, citations) => {
           updateSession(sessionId, (session) => ({
             ...session,
@@ -309,6 +313,7 @@ export default function CanvasWorkspace({ canvasId }: Props) {
           });
         },
         onStatus: setAgentStatus,
+        onFinished: () => setAgentTodos([]),
       });
     },
     [

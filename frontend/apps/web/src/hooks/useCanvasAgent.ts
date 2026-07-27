@@ -33,6 +33,7 @@ export type CanvasAgentCallbacks = {
   ) => void;
   onTodo: (todo: AgentTodoItem) => void;
   onStatus: (text: string | null) => void;
+  onFinished: () => void;
 };
 
 export type UseCanvasAgentResult = {
@@ -287,6 +288,7 @@ export function useCanvasAgent(
           err instanceof Error ? err.message : "Canvas agent request failed.";
         setLastError(message);
       } finally {
+        callbacks.onFinished();
         callbacks.onStatus(null);
         setSending(false);
       }

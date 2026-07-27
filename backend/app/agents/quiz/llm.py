@@ -1,7 +1,7 @@
 from functools import lru_cache
 
 from agents.canvas.json_output import parse_json_object, response_text, truncate_for_log
-from agents.diagram.llm import _model_from_env
+from core.llm import create_chat_model
 from agents.quiz.prompts import build_quiz_prompt
 from core.logger import logger
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -32,7 +32,7 @@ class QuizGeneration(BaseModel):
 
 class QuizModel:
     def __init__(self) -> None:
-        self.model = _model_from_env()
+        self.model = create_chat_model()
 
     def generate(self, body: AgentPromptRequest) -> QuizBlockContent:
         prompt = build_quiz_prompt(body)

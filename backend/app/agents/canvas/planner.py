@@ -1,7 +1,7 @@
 import os
 
 from agents.canvas.json_output import parse_json_object, response_text
-from agents.diagram.llm import _model_from_env
+from core.llm import create_chat_model
 from langchain_core.messages import HumanMessage, SystemMessage
 from schemas.agent import AgentContext, ContextOperationPlan
 
@@ -63,7 +63,7 @@ def _legacy_plan(value: dict, context: AgentContext) -> ContextOperationPlan | N
 def plan_operation(message: str, context: AgentContext) -> ContextOperationPlan:
     manifest = [{"shape_id": item.shape_id, "kind": item.kind, "title": item.title, "summary": item.summary, "capabilities": item.capabilities} for item in context.artifacts]
     try:
-        model = _model_from_env(os.getenv("CANVAS_INTENT_CLASSIFIER_MODEL"), temperature=0)
+        model = create_chat_model(os.getenv("CANVAS_INTENT_CLASSIFIER_MODEL"), temperature=0)
         response = model.invoke([SystemMessage(content=_PROMPT), HumanMessage(content=f"Request: {message}\nManifest: {manifest}")])
         output = response_text(response.content)
         raw = parse_json_object(output)

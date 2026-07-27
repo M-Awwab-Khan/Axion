@@ -1,7 +1,7 @@
 from functools import lru_cache
 
 from agents.canvas.json_output import parse_json_object, response_text, truncate_for_log
-from agents.diagram.llm import _model_from_env
+from core.llm import create_chat_model
 from agents.flashcards.prompts import build_flashcard_prompt
 from core.logger import logger
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -26,7 +26,7 @@ class FlashcardGeneration(BaseModel):
 
 class FlashcardModel:
     def __init__(self) -> None:
-        self.model = _model_from_env()
+        self.model = create_chat_model()
 
     def generate(self, body: AgentPromptRequest) -> FlashcardSetBlockContent:
         prompt = build_flashcard_prompt(body)
