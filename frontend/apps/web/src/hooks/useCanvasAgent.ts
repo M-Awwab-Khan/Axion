@@ -7,8 +7,15 @@ import {
   applyAgentAction,
   sanitizeAgentAction,
 } from "@/lib/agent/apply-agent-action";
-import { buildAgentPromptRequest } from "@/lib/agent/canvas-context";
+import {
+  buildAgentPromptRequest,
+  captureAgentScreenshot,
+} from "@/lib/agent/canvas-context";
 import { BACKEND_URL, getJwt } from "@/lib/api/client";
+import {
+  deleteAgentScreenshot,
+  uploadAgentScreenshot,
+} from "@/lib/api/upload";
 import { getVideoJob, type VideoJob } from "@/lib/api/video-jobs";
 import { blockShapeId, blockToShape } from "@/lib/block-to-shape";
 import { createBlock, deleteBlock } from "@/lib/canvas-store";
@@ -89,15 +96,32 @@ export function useCanvasAgent(
         currentTodos: AgentTodoItem[],
         options: { review?: boolean; editableShapeIds?: string[] } = {},
       ): Promise<AgentReviewRequestEvent["data"] | null> => {
-        const token = await getJwt();
-        const body = await buildAgentPromptRequest(
-          editor,
-          promptMessage,
-          promptHistory,
-          currentTodos,
-          documentIds,
-          options,
-        );
+        let screenshotPublicId: string | undefined;
+        let screenshotUrl: string | undefined;
+        try {
+          const screenshot = await captureAgentScreenshot(editor);
+          if (screenshot) {
+            const blob = await fetch(screenshot).then((response) => response.blob());
+            const uploaded = await uploadAgentScreenshot(
+              new File([blob], "canvas.jpg", { type: "image/jpeg" }),
+            );
+            screenshotPublicId = uploaded.public_id;
+            screenshotUrl = uploaded.url;
+          }
+        } catch (err) {
+          console.warn("Failed to upload agent screenshot; continuing without it.", err);
+        }
+
+        try {
+          const token = await getJwt();
+          const body = await buildAgentPromptRequest(
+            editor,
+            promptMessage,
+            promptHistory,
+            currentTodos,
+            documentIds,
+            { ...options, screenshot: screenshotUrl },
+          );
 
         const res = await fetch(
           `${BACKEND_URL}/canvases/${canvasId}/agent/prompt`,
@@ -260,7 +284,16 @@ export function useCanvasAgent(
           options.editableShapeIds?.push(...touchedShapeIds);
         }
 
-        return reviewDone ? null : reviewRequest;
+          return reviewDone ? null : reviewRequest;
+        } finally {
+          if (screenshotPublicId) {
+            try {
+              await deleteAgentScreenshot(screenshotPublicId);
+            } catch (err) {
+              console.warn("Failed to delete agent screenshot", screenshotPublicId, err);
+            }
+          }
+        }
       };
 
       try {

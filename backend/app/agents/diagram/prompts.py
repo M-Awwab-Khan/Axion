@@ -25,6 +25,9 @@ def build_diagram_system_prompt(body: AgentPromptRequest) -> str:
             "Use the available tools to create and edit the diagram.",
             "Call tools as soon as each group of shapes is ready so the canvas can update "
             "while you work.",
+            "For a creation request, keep calling tools until every requested node and "
+            "connection is on the canvas. Do not call request_review or finish_review "
+            "after only titles, labels, or a partial diagram.",
             "Use exact ids for existing shapes and short placeholder ids for new shapes.",
             "Use create_icons for architecture, process, business, people, and general "
             "diagrams when an icon communicates the concept better than a plain box.",

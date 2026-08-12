@@ -105,6 +105,39 @@ class CloudinaryStorage:
             logger.error("Cloudinary delete failed for '%s': %s", public_id, exc)
             raise HTTPException(status_code=502, detail="Storage delete failed.") from exc
 
+    def upload_agent_screenshot(self, data: bytes, *, filename: str) -> UploadResult:
+        """Upload a transient canvas screenshot for a model request."""
+        if len(data) > self.MAX_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File exceeds the {self.MAX_BYTES // 1024 // 1024} MB limit.",
+            )
+
+        try:
+            result = cloudinary.uploader.upload(
+                data,
+                folder="axion/agent-screenshots",
+                resource_type="image",
+                use_filename=False,
+                unique_filename=True,
+                overwrite=False,
+            )
+        except Exception as exc:
+            logger.error("Agent screenshot upload failed for '%s': %s", filename, exc)
+            raise HTTPException(status_code=502, detail="Screenshot upload failed.") from exc
+
+        return UploadResult(
+            url=result["secure_url"],
+            public_id=result["public_id"],
+            resource_type=result["resource_type"],
+        )
+
+    def delete_agent_screenshot(self, public_id: str) -> None:
+        """Delete only the transient screenshots this application owns."""
+        if not public_id.startswith("axion/agent-screenshots/"):
+            raise HTTPException(status_code=400, detail="Invalid agent screenshot ID.")
+        self.delete(public_id, resource_type="image")
+
 
 # ── Dependency factory ─────────────────────────────────────────────────────────
 

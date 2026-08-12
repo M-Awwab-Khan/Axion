@@ -212,7 +212,7 @@ export async function buildAgentPromptRequest(
   history: AgentHistoryItem[],
   todos: AgentTodoItem[],
   documentIds: string[] = [],
-  options: { review?: boolean; editableShapeIds?: string[] } = {},
+  options: { review?: boolean; editableShapeIds?: string[]; screenshot?: string } = {},
 ): Promise<AgentPromptRequest> {
   const selection = serializeSelectionManifest(editor);
   return {
@@ -234,7 +234,7 @@ export async function buildAgentPromptRequest(
     },
     editable_shape_ids: options.editableShapeIds ?? [],
     lints: detectAgentLints(editor),
-    screenshot: await captureAgentScreenshot(editor),
+    screenshot: options.screenshot,
     review: options.review ?? false,
     document_ids: documentIds,
   };

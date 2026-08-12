@@ -1,4 +1,5 @@
 import json
+import os
 from collections.abc import Iterator
 from functools import lru_cache
 from typing import Any
@@ -6,10 +7,11 @@ from typing import Any
 from agents.diagram.tool_logger import agent_tool_logger
 from core.llm import create_chat_model
 from core.logger import logger
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from schemas.agent import AGENT_TOOLS, AgentPromptRequest, expand_tool_call
 
 LOG_TRUNCATE = 1200
+MAX_OPENAI_TOOL_TURNS = 8
 
 
 class LangChainActionModel:
@@ -26,10 +28,14 @@ class LangChainActionModel:
             )
             messages.append(message)
 
-        messages.append(HumanMessage(content=_user_content(body)))
+        messages.append(HumanMessage(content=_user_content(body, supports_data_images=_supports_data_images())))
         model = self.model.bind_tools(
             _agent_tools(allow_delete=_allows_delete(body)), tool_choice="required"
         )
+
+        if _uses_openai_provider():
+            yield from _invoke_openai_tool_turns(model, messages)
+            return
 
         chunk_buffers: dict[str, dict[str, Any]] = {}
         emitted_chunk_keys: set[str] = set()
@@ -68,8 +74,53 @@ class LangChainActionModel:
             yield from _expand_tool_call(call, source="fallback")
 
 
-def _user_content(body: AgentPromptRequest) -> str | list[dict[str, Any]]:
-    if not body.screenshot:
+def _supports_data_images() -> bool:
+    """OpenAI-compatible proxies commonly require image URLs instead of data URIs."""
+    return not os.getenv("LLM_MODEL", "").startswith("openai/")
+
+
+def _uses_openai_provider() -> bool:
+    return os.getenv("LLM_MODEL", "").startswith("openai/")
+
+
+def _invoke_openai_tool_turns(model: Any, messages: list[Any]) -> Iterator[dict]:
+    """Continue OpenAI-compatible tool turns until the model ends its diagram work."""
+    for turn in range(MAX_OPENAI_TOOL_TURNS):
+        response = model.invoke(messages)
+        tool_calls = getattr(response, "tool_calls", None) or []
+        if not tool_calls:
+            content = str(getattr(response, "content", ""))
+            logger.warning(
+                "OpenAI diagram model returned no tool calls; turn=%d content=%r",
+                turn + 1,
+                content[:LOG_TRUNCATE],
+            )
+            return
+
+        messages.append(response)
+        should_continue = False
+        for call in tool_calls:
+            name = _tool_call_name(call)
+            actions = list(_expand_tool_call(call, source="final"))
+            yield from actions
+            messages.append(
+                ToolMessage(
+                    content="Applied. Continue creating the requested diagram, or call request_review/finish_review when it is complete.",
+                    tool_call_id=str(call.get("id", "")),
+                )
+            )
+            should_continue = should_continue or name not in {"request_review", "finish_review"}
+
+        if not should_continue:
+            return
+
+    logger.warning("OpenAI diagram model reached the %d tool-turn limit.", MAX_OPENAI_TOOL_TURNS)
+
+
+def _user_content(
+    body: AgentPromptRequest, *, supports_data_images: bool
+) -> str | list[dict[str, Any]]:
+    if not body.screenshot or not supports_data_images:
         return body.message
     return [
         {"type": "text", "text": body.message},
